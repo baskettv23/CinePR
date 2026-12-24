@@ -110,6 +110,8 @@ data class TmdbDetail(
     @SerialName("external_ids") val externalIds: TmdbExternalIds? = null,
     val recommendations: TmdbPage? = null,
     val videos: TmdbVideos? = null,
+    @SerialName("next_episode_to_air") val nextEpisode: TmdbEpisode? = null,
+    @SerialName("last_episode_to_air") val lastEpisode: TmdbEpisode? = null,
     @SerialName("belongs_to_collection") val collection: TmdbCollectionHit? = null,
 )
 
@@ -142,6 +144,7 @@ data class TmdbEpisode(
     @SerialName("still_path") val stillPath: String? = null,
     @SerialName("air_date") val airDate: String? = null,
     val runtime: Int? = null,
+    @SerialName("season_number") val season: Int = 0,
 )
 
 @Serializable

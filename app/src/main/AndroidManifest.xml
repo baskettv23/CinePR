@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Avisos de estrenos; se pide solo al activarlos -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Móvil, tablet y Google TV -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -36,6 +38,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- Lo abre la página del QR de la TV; la app pide confirmación antes de enviar nada -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cinepr" android:host="enviar" />
             </intent-filter>
         </activity>
     </application>

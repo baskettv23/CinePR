@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import time
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -40,6 +41,7 @@ def tmdb(path, q):
             "recommendations": {"results": [item(n, kind) for n in range(6)]},
         })
         if kind == "tv":
+            d["next_episode_to_air"] = {"episode_number": 4, "season_number": 3, "air_date": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 86400 * 3))}
             d["seasons"] = [{"season_number": n, "episode_count": 8} for n in range(0, 4)]
         return d
     if path.startswith("/genre/"):

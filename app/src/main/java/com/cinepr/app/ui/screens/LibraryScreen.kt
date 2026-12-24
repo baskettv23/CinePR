@@ -27,9 +27,10 @@ import com.cinepr.core.tr
 fun LibraryScreen(go: (String) -> Unit, back: () -> Unit) {
     val data by LocalContainer.current.library.data.collectAsStateWithLifecycle()
     val p = LocalPalette.current
+    val watching = data.watching.filter { it.season != null || it.playKey !in data.seen }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(tr("Mi lista", "My list"), back)
-        if (data.saved.isEmpty() && data.watching.isEmpty()) {
+        if (data.saved.isEmpty() && watching.isEmpty()) {
             Notice(
                 tr("Aquí irá lo tuyo", "Your titles go here"),
                 tr("Guarda títulos desde su ficha. Lo que dejes a medias también aparecerá aquí.", "Save titles from their page. Anything you leave unfinished shows up here too."),
@@ -43,9 +44,9 @@ fun LibraryScreen(go: (String) -> Unit, back: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (data.watching.isNotEmpty()) {
+            if (watching.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) { Text(tr("A medias", "In progress"), style = Type.section, color = p.text) }
-                items(data.watching, key = { "w" + it.playKey }) { e ->
+                items(watching, key = { "w" + it.playKey }) { e ->
                     val note = if (e.season != null) "T${e.season} E${e.episode}" else tr("${(e.fraction * 100).toInt()} % visto", "${(e.fraction * 100).toInt()}% watched")
                     PosterTicket(e.title, progress = e.fraction, note = note) {
                         // Vuelve directo a las fuentes de ese episodio o película.

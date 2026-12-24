@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
@@ -27,6 +29,9 @@ internal data class SubtitleHit(val url: String, val language: String, val relea
 class SubtitleRepository(client: OkHttpClient, private val sources: SourceRepository, cacheDir: File) {
     private val http = client
     private val dir = File(cacheDir, "subtitles")
+
+    /** Si se pide mientras otra búsqueda igual está en marcha, se espera a esa en vez de repetirla. */
+    private val searching = Mutex()
 
     /** Última búsqueda, para que pedirla al entrar en los resultados sirva después al reproducir. */
     @Volatile
@@ -59,19 +64,19 @@ class SubtitleRepository(client: OkHttpClient, private val sources: SourceReposi
         }
     }
 
-    private suspend fun search(type: MediaType, imdbId: String, season: Int?, episode: Int?): List<SubtitleHit> {
+    private suspend fun search(type: MediaType, imdbId: String, season: Int?, episode: Int?): List<SubtitleHit> = searching.withLock {
         val id = if (type == MediaType.TV) "$imdbId:${season ?: 1}:${episode ?: 1}" else imdbId
-        last?.let { (key, hits) -> if (key == id) return hits }
+        last?.let { (key, hits) -> if (key == id) return@withLock hits }
         val own = sources.sources.value.filter { it.enabled && it.hasSubtitles }.map { AddonProtocol.baseUrl(it.url) }
         val hits = coroutineScope {
             (own + OPEN_SUBTITLES).distinct().map { base ->
                 async {
-                    safe { withTimeoutOrNull(8_000) { SubtitleRanker.parse(Network.getText(http, "$base/subtitles/${type.addonType}/$id.json")) } }.orEmpty()
+                    safe { withTimeoutOrNull(5_000) { SubtitleRanker.parse(Network.getText(http, "$base/subtitles/${type.addonType}/$id.json")) } }.orEmpty()
                 }
             }.awaitAll().flatten()
         }
-        last = id to hits
-        return hits
+        if (hits.isNotEmpty()) last = id to hits
+        hits
     }
 
     /** Un subtítulo que falla nunca debe impedir que empiece el vídeo. */

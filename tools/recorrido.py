@@ -91,6 +91,7 @@ if any("Añadir fuente" in t for t, _, _ in nodes()):
     back()
 tap("Volver"); tap("Buscar fuentes"); find("resultados"); time.sleep(1); shot("07-resultados")
 tap("x265"); shot("08-torrent-sin-debrid"); back()
+adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 # El primero está roto: el reproductor debe pasar solo al siguiente enlace, con subtítulos en español.
 tap("ROTO"); time.sleep(16); shot("09-reproductor-tras-fallo")
 
@@ -121,8 +122,9 @@ y = str(find("Acción")[1])
 for _ in range(2):
     adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
 tap("Terror"); time.sleep(5); shot("28-sagas-terror"); tap("El Conjuro"); find("en orden"); time.sleep(3); shot("29-saga")
-tap("La marea alta") if any("La marea alta" in t for t, _, _ in nodes()) else tap("Doce faros"); find("Saga completa"); shot("30-ficha-con-saga"); back(); back(); back()
-find("SAGAS"); key("KEYCODE_DPAD_RIGHT"); time.sleep(2); find("LISTAS"); shot("21-rueda-listas")
+tap("La marea alta") if any("La marea alta" in t for t, _, _ in nodes()) else tap("Doce faros"); find("Saga completa"); tap("Marcar vista"); shot("30-ficha-con-saga"); back(); find("Viste 1 de"); shot("36-saga-progreso"); back(); back()
+find("SAGAS"); key("KEYCODE_DPAD_RIGHT"); time.sleep(2); key("KEYCODE_DPAD_CENTER"); find("Girar otra vez"); time.sleep(5); shot("37-ruleta"); back()
+key("KEYCODE_DPAD_RIGHT"); time.sleep(2); find("LISTAS"); shot("21-rueda-listas")
 key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(4); shot("22-listas")
 tap("Ver todo"); time.sleep(4); shot("23-lista-completa")
 adb("shell", "input", "swipe", "500", "1900", "500", "300", "250"); time.sleep(3)
@@ -130,6 +132,27 @@ adb("shell", "input", "swipe", "500", "1900", "500", "300", "250"); time.sleep(3
 tap("Doce faros"); find("Buscar fuentes"); time.sleep(2); shot("25-ficha-desde-lista"); back(); back()
 find("LISTAS")
 tap("Actualizar"); time.sleep(6); shot("10-actualizar"); tap("Cerrar")
+# Estrenos, pasar datos por QR (el emulador se los manda a sí mismo) y perfil de niños.
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("ESTRENOS"); key("KEYCODE_DPAD_CENTER"); find("T3 E4", 30); time.sleep(2); shot("38-estrenos"); back()
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("AJUSTES"); key("KEYCODE_DPAD_CENTER"); find("Aspecto")
+y = str(find("Aspecto")[1])
+for _ in range(2):
+    adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
+tap("Pasar a la TV"); tap("Recibir aquí"); find("Código QR"); shot("39-qr")
+h, p, k = re.findall(r"CinePR-QR: http://([\d.]+):(\d+)/#(\w+)", adb("logcat", "-d", "-s", "CinePR-QR"))[-1]
+adb("shell", f"am start -a android.intent.action.VIEW -d 'cinepr://enviar?h={h}\\&p={p}\\&k={k}' {PKG}")
+tap("Enviar ahora"); find("Enviado"); shot("40-enviado"); back(); find("Recibido"); shot("41-recibido"); back(); back()
+tap("Perfil:"); tap("Para niños"); shot("42-perfiles"); tap("Crear perfil")
+for d in "1234":
+    tap(d)
+tap("Niños"); find("PELÍCULAS"); time.sleep(2); shot("43-rueda-ninos")
+tap("Perfil: Niños"); tap("Principal"); find("PIN para salir")
+for d in "1111":
+    tap(d)
+find("Ese no es el PIN"); shot("44-pin")
+for d in "1234":
+    tap(d)
+find("Actualizar")
 
 # Con teclas, como el mando de una TV, y a tamaño de TV.
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
@@ -141,8 +164,8 @@ key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha"); back(); back()
 find("SERIES")
 key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); back(); back(); find("SAGAS")
-key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
 key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
 key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
 tap("Matiné"); time.sleep(2); shot("16-tv-matine")

@@ -26,6 +26,14 @@ class MetadataTest {
     }
 
     @Test
+    fun elPerfilDeNinosFiltraSiempre() {
+        val movie = MetadataRepository.discoverQuery(MediaType.MOVIE, Catalog.TRENDING, 35, 1, "2026-01-01", kids = true)
+        assertEquals("PG", movie["certification.lte"])
+        assertEquals("35", movie["with_genres"])
+        assertEquals("10762|10751", MetadataRepository.discoverQuery(MediaType.TV, Catalog.POPULAR, 80, 1, "2026-01-01", kids = true)["with_genres"])
+    }
+
+    @Test
     fun prefiereElTrailerDoblado() {
         fun v(k: String, t: String, l: String, site: String = "YouTube") = TmdbVideo(k, site, t, l)
         val all = listOf(v("a", "Trailer", "en"), v("b", "Teaser", "es"), v("c", "Trailer", "es"), v("d", "Clip", "es"), v("e", "Trailer", "es", "Vimeo"))

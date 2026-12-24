@@ -134,6 +134,14 @@ class SourceRepository(private val secure: SecureStore, client: OkHttpClient) {
         return out
     }
 
+    /** Copia de las fuentes para pasarlas a otro equipo. */
+    fun export(): String = Network.json.encodeToString(serializer, state.value)
+
+    fun merge(exported: String) {
+        val other = runCatching { Network.json.decodeFromString(serializer, exported) }.getOrDefault(emptyList())
+        save((state.value + other).distinctBy { it.url })
+    }
+
     private fun save(list: List<SourceConfig>) {
         state.value = list
         secure.put(SecureStore.Keys.SOURCES, Network.json.encodeToString(serializer, list))

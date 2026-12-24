@@ -55,7 +55,7 @@ class PlaybackHelper(private val container: AppContainer) {
         val own = language == "es" && ("Latino" in stream.tags || "Español" in stream.tags)
         val imdb = w.detail.imdbId
         // Con el audio ya en español no se pierde tiempo buscando subtítulos.
-        val subtitles = if (!settings.autoSubtitles || own || imdb == null) emptyList() else withTimeoutOrNull(7_000) {
+        val subtitles = if (!settings.autoSubtitles || own || imdb == null) emptyList() else withTimeoutOrNull(11_000) {
             container.subtitles.find(w.type, imdb, w.season, w.episode, language, stream.fileName ?: stream.title)
         }.orEmpty()
         return PlayItem(

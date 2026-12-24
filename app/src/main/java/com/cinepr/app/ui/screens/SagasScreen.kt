@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.cinepr.app.AppContainer
 import com.cinepr.app.ui.Choice
+import com.cinepr.app.ui.CineButton
 import com.cinepr.app.ui.CineField
 import com.cinepr.app.ui.IconButtonBox
 import com.cinepr.app.ui.Loading
@@ -46,6 +47,7 @@ import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalPalette
 import com.cinepr.app.ui.Notice
 import com.cinepr.app.ui.PosterTicket
+import com.cinepr.app.ui.ProgressLine
 import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.Type
@@ -119,6 +121,7 @@ fun SagasScreen(go: (String) -> Unit, back: () -> Unit, update: @Composable () -
     val container = LocalContainer.current
     val vm: SagasViewModel = viewModel { SagasViewModel(container) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val library by container.library.data.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
 
     Column(Modifier.fillMaxSize()) {
@@ -167,7 +170,11 @@ fun SagasScreen(go: (String) -> Unit, back: () -> Unit, update: @Composable () -
                     val saga = (result as? Outcome.Ok)?.value
                     val note = when (result) {
                         null -> tr("Cargando", "Loading")
-                        is Outcome.Ok -> movies(result.value.movies.size)
+                        is Outcome.Ok -> {
+                            val total = result.value.movies.size
+                            val seen = result.value.movies.count { it.title.key in library.seen }
+                            if (seen == 0) movies(total) else tr("$seen de $total vistas", "$seen of $total watched")
+                        }
                         is Outcome.Err -> tr("No disponible", "Unavailable")
                     }
                     PosterTicket(card(saga?.name ?: def.fallbackName, saga?.poster), note = note) { go(Routes.saga(def.key)) }
@@ -227,11 +234,13 @@ fun SagaScreen(key: String, go: (String) -> Unit, back: () -> Unit) {
                     contentPadding = PaddingValues(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { SagaHeader(saga, side) }
+                    item(span = { GridItemSpan(maxLineSpan) }) { SagaHeader(saga, library.seen, side, go) }
                     itemsIndexed(saga.movies, key = { _, m -> m.title.id }) { i, m ->
                         val seen = library.watching.firstOrNull { it.title.key == m.title.key }?.fraction?.takeIf { it > 0 }
+                        val done = m.title.key in library.seen
                         val date = if (m.released) m.title.year.orEmpty() else tr("Próximamente", "Coming soon")
-                        PosterTicket(m.title, Modifier.padding(horizontal = 8.dp), progress = seen, note = "${i + 1}. $date") { go(Routes.detail(m.title)) }
+                        val mark = if (done) tr("Vista", "Watched") else date
+                        PosterTicket(m.title, Modifier.padding(horizontal = 8.dp), progress = if (done) 1f else seen, note = "${i + 1}. $mark") { go(Routes.detail(m.title)) }
                     }
                 }
             }
@@ -244,7 +253,9 @@ fun SagaScreen(key: String, go: (String) -> Unit, back: () -> Unit) {
 }
 
 @Composable
-private fun SagaHeader(saga: Saga, side: androidx.compose.ui.unit.Dp) {
+private fun SagaHeader(saga: Saga, seen: Set<String>, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
+    val watched = saga.movies.count { it.title.key in seen }
+    val next = saga.movies.firstOrNull { it.released && it.title.key !in seen }
     val p = LocalPalette.current
     Box {
         AsyncImage(backdrop(saga.backdrop), null, Modifier.fillMaxWidth().height(230.dp).background(p.roomRaised), contentScale = ContentScale.Crop)
@@ -253,6 +264,9 @@ private fun SagaHeader(saga: Saga, side: androidx.compose.ui.unit.Dp) {
             Text(saga.name, style = marqueeStyle(), color = p.text)
             Text(tr("${movies(saga.movies.size)}, en orden de estreno", "${movies(saga.movies.size)}, in release order"), style = Type.strong, color = p.second)
             if (saga.overview.isNotBlank()) Text(saga.overview, style = Type.body, color = p.text, modifier = Modifier.widthIn(max = 760.dp))
+            Text(tr("Viste $watched de ${saga.movies.size}", "Watched $watched of ${saga.movies.size}"), style = Type.strong, color = p.text)
+            ProgressLine(watched.toFloat() / saga.movies.size, Modifier.widthIn(max = 420.dp))
+            if (next != null) CineButton(tr("Te toca: ${next.title.name}", "Up next: ${next.title.name}"), Modifier.padding(top = 6.dp)) { go(Routes.detail(next.title)) }
         }
     }
 }

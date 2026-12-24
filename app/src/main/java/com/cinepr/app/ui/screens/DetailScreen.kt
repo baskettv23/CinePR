@@ -147,6 +147,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
     val vm: DetailViewModel = viewModel { DetailViewModel(container, type, id) }
     val state by vm.state.collectAsStateWithLifecycle()
     val library by container.library.data.collectAsStateWithLifecycle()
+    val kids = container.profiles.current.kids
     val d = state.detail
     val side = if (isWide()) 48.dp else 20.dp
 
@@ -157,7 +158,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
                 contentPadding = PaddingValues(bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                item { Hero(d, state.extra, library.saved.any { it.key == d.title.key }, side, go) }
+                item { Hero(d, state.extra, library.saved.any { it.key == d.title.key }, d.title.key in library.seen, kids, side, go) }
                 item { About(d, state.extra, Modifier.padding(horizontal = side)) }
                 if (d.seasons.isNotEmpty()) {
                     item {
@@ -177,12 +178,12 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
                         episodes == null -> item { Loading() }
                         else -> items(episodes, key = { "e${it.number}" }) { e ->
                             val seen = library.watching.firstOrNull { it.playKey == playKey(type, id, season, e.number) }
-                            EpisodeRow(e, seen, Modifier.padding(horizontal = side)) { go(Routes.streams(type, id, season, e.number)) }
+                            EpisodeRow(e, seen, playKey(type, id, season, e.number) in library.seen, Modifier.padding(horizontal = side)) { go(Routes.streams(type, id, season, e.number)) }
                         }
                     }
                 }
-                if (d.cast.isNotEmpty()) item { Cast(d, side, go) }
-                if (d.similar.isNotEmpty()) item {
+                if (d.cast.isNotEmpty() && !kids) item { Cast(d, side, go) }
+                if (d.similar.isNotEmpty() && !kids) item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(tr("Parecidas", "Similar"), style = Type.section, color = LocalPalette.current.text, modifier = Modifier.padding(horizontal = side))
                         LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -208,7 +209,8 @@ fun playKey(type: MediaType, id: Int, season: Int?, episode: Int?) =
     if (season != null && episode != null) "${type.tmdbPath}:$id:$season:$episode" else "${type.tmdbPath}:$id"
 
 @Composable
-private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolean, kids: Boolean, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
     val p = LocalPalette.current
     val container = LocalContainer.current
     val wide = isWide()
@@ -247,7 +249,7 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
                     Text(d.genres.joinToString(", "), style = Type.small, color = p.muted)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (d.title.type == MediaType.MOVIE) {
                     CineButton(tr("Buscar fuentes", "Find sources"), Modifier.focusRequester(first), icon = Icons.Filled.PlayArrow) {
                         go(Routes.streams(d.title.type, d.title.id, null, null))
@@ -259,17 +261,22 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
                     icon = if (saved) Icons.Filled.Check else Icons.Filled.Add,
                     style = ButtonStyle.QUIET,
                 ) { container.library.toggleSaved(d.title) }
-            }
-            d.trailer?.let { video ->
-                val context = LocalContext.current
-                val none = tr("No hay ninguna app para abrir el tráiler", "No app can open the trailer")
-                CineButton(tr("Ver tráiler", "Watch trailer"), icon = Icons.Filled.PlayArrow, style = ButtonStyle.QUIET) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$video"))) }
-                        .onFailure { Toast.makeText(context, none, Toast.LENGTH_LONG).show() }
+                if (d.title.type == MediaType.MOVIE) {
+                    CineButton(if (seen) tr("Vista", "Watched") else tr("Marcar vista", "Mark watched"), icon = if (seen) Icons.Filled.Check else null, style = ButtonStyle.QUIET) {
+                        container.library.setSeen(d.title.key, !seen)
+                    }
                 }
-            }
-            d.saga?.let { saga ->
-                CineButton(tr("Saga completa: ${saga.name}", "Full saga: ${saga.name}"), style = ButtonStyle.QUIET) { go(Routes.saga(saga.id)) }
+                d.trailer?.takeIf { !kids }?.let { video ->
+                    val context = LocalContext.current
+                    val none = tr("No hay ninguna app para abrir el tráiler", "No app can open the trailer")
+                    CineButton(tr("Ver tráiler", "Watch trailer"), icon = Icons.Filled.PlayArrow, style = ButtonStyle.QUIET) {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$video"))) }
+                            .onFailure { Toast.makeText(context, none, Toast.LENGTH_LONG).show() }
+                    }
+                }
+                d.saga?.takeIf { !kids }?.let { saga ->
+                    CineButton(tr("Saga completa: ${saga.name}", "Full saga: ${saga.name}"), style = ButtonStyle.QUIET) { go(Routes.saga(saga.id)) }
+                }
             }
             ScoreTicket(d, extra)
         }
@@ -316,7 +323,7 @@ private fun About(d: TitleDetail, extra: ExtraInfo?, modifier: Modifier) {
 }
 
 @Composable
-private fun EpisodeRow(e: TmdbEpisode, seen: WatchEntry?, modifier: Modifier, onClick: () -> Unit) {
+private fun EpisodeRow(e: TmdbEpisode, seen: WatchEntry?, finished: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(
         modifier.fillMaxWidth().press(RoundedCornerShape(10.dp), focusScale = 1.02f, onClick = onClick).background(p.roomRaised),
@@ -328,7 +335,7 @@ private fun EpisodeRow(e: TmdbEpisode, seen: WatchEntry?, modifier: Modifier, on
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("${e.number}. ${e.name}", style = Type.strong, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val facts = listOfNotNull(e.airDate?.ifBlank { null }, e.runtime?.let { "$it min" }).joinToString(", ")
+                val facts = listOfNotNull(if (finished) tr("Visto", "Watched") else null, e.airDate?.ifBlank { null }, e.runtime?.let { "$it min" }).joinToString(", ")
                 if (facts.isNotEmpty()) Text(facts, style = Type.small, color = p.muted)
                 if (e.overview.isNotBlank() && isWide()) Text(e.overview, style = Type.small, color = p.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

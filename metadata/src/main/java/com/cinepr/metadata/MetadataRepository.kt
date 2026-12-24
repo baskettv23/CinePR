@@ -41,6 +41,9 @@ data class TitleDetail(
     val saga: SagaHit? = null,
     /** ID del tráiler en YouTube. */
     val trailer: String? = null,
+    val releaseDate: String? = null,
+    val nextEpisode: TmdbEpisode? = null,
+    val lastEpisode: TmdbEpisode? = null,
 )
 
 data class Person(val name: String, val biography: String, val photo: String?, val titles: List<Title>)
@@ -72,6 +75,10 @@ class MetadataRepository(
     private val tmdb = Network.retrofit(tmdbBaseUrl, tmdbClient).create(TmdbApi::class.java)
     private val omdb = Network.retrofit("https://www.omdbapi.com/", client).create(OmdbApi::class.java)
 
+    /** Perfil de niños: los catálogos solo traen contenido infantil o familiar. */
+    @Volatile
+    var kids = false
+
     fun hasTmdbKey() = tmdbKey().isNotBlank()
     fun hasOmdbKey() = omdbKey().isNotBlank()
 
@@ -93,14 +100,17 @@ class MetadataRepository(
 
     suspend fun catalog(type: MediaType, catalog: Catalog, genre: Int?, page: Int): Outcome<TitlePage> = tmdbCall {
         // "Tendencias" no admite género en TMDb; con género se usa popularidad.
-        if (catalog == Catalog.TRENDING && genre == null) {
+        if (catalog == Catalog.TRENDING && genre == null && !kids) {
             tmdb.trending(type.tmdbPath, page).toPage(type)
         } else {
-            tmdb.discover(type.tmdbPath, discoverQuery(type, catalog, genre, page, LocalDateText.today())).toPage(type)
+            tmdb.discover(type.tmdbPath, discoverQuery(type, catalog, genre, page, LocalDateText.today(), kids)).toPage(type)
         }
     }
 
-    suspend fun genres(type: MediaType): Outcome<List<TmdbGenre>> = tmdbCall { tmdb.genres(type.tmdbPath).genres }
+    suspend fun genres(type: MediaType): Outcome<List<TmdbGenre>> = tmdbCall {
+        // En series, el perfil de niños ya ocupa el filtro de género.
+        if (kids && type == MediaType.TV) emptyList() else tmdb.genres(type.tmdbPath).genres
+    }
 
     /** Acepta texto, un ID de IMDb ("tt0017136") o de TMDb ("tmdb:movie:19", "tmdb:tv:1399"). */
     suspend fun search(text: String, page: Int): Outcome<TitlePage> = tmdbCall {
@@ -146,6 +156,9 @@ class MetadataRepository(
             cast = d.credits?.cast.orEmpty().take(15),
             seasons = d.seasons.filter { it.episodeCount > 0 }.sortedBy { if (it.number == 0) Int.MAX_VALUE else it.number },
             saga = d.collection?.takeIf { it.id != 0 }?.let { SagaHit(it.id, SagaNames.clean(it.name), it.posterPath) },
+            releaseDate = d.releaseDate?.ifBlank { null },
+            nextEpisode = d.nextEpisode,
+            lastEpisode = d.lastEpisode,
             trailer = pickTrailer(d.videos?.results.orEmpty(), Lang.tag.substringBefore('-')),
             similar = d.recommendations?.results.orEmpty().filter { it.id != 0 }.map { it.toTitle(type) },
         )
@@ -278,10 +291,19 @@ class MetadataRepository(
                 .sortedBy { it.releaseDate?.ifBlank { null } ?: "9999" }
                 .map { SagaMovie(it.toTitle(MediaType.MOVIE), it.releaseDate?.ifBlank { null }?.let { d -> d <= today } ?: false) }
 
-        internal fun discoverQuery(type: MediaType, catalog: Catalog, genre: Int?, page: Int, today: String): Map<String, String> = buildMap {
+        internal fun discoverQuery(type: MediaType, catalog: Catalog, genre: Int?, page: Int, today: String, kids: Boolean = false): Map<String, String> = buildMap {
             put("page", page.toString())
             put("include_adult", "false")
             genre?.let { put("with_genres", it.toString()) }
+            if (kids && type == MediaType.MOVIE) {
+                // Desde G para dejar fuera las que no tienen clasificación.
+                put("certification_country", "US")
+                put("certification.gte", "G")
+                put("certification.lte", "PG")
+            } else if (kids) {
+                // TMDb no filtra series por edad: se usan sus géneros Infantil y Familia.
+                put("with_genres", "10762|10751")
+            }
             val dateField = if (type == MediaType.MOVIE) "primary_release_date" else "first_air_date"
             when (catalog) {
                 Catalog.TRENDING, Catalog.POPULAR -> put("sort_by", "popularity.desc")

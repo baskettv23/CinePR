@@ -57,6 +57,7 @@ import com.cinepr.app.ui.Palette
 import com.cinepr.app.ui.Palettes
 import com.cinepr.app.ui.Panel
 import com.cinepr.app.ui.ProgressLine
+import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.TicketShape
 import com.cinepr.app.ui.Type
@@ -74,7 +75,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private enum class Section(val id: String) {
-    LOOK("look"), DEBRID("debrid"), SOURCES("sources"), PLAYBACK("playback"), KEYS("keys"), CACHE("cache"), ABOUT("about");
+    LOOK("look"), DEBRID("debrid"), SOURCES("sources"), PLAYBACK("playback"), KEYS("keys"), TRANSFER("transfer"), CACHE("cache"), ABOUT("about");
 
     val label: String
         get() = when (this) {
@@ -83,6 +84,7 @@ private enum class Section(val id: String) {
             SOURCES -> tr("Fuentes", "Sources")
             PLAYBACK -> tr("Reproducción", "Playback")
             KEYS -> tr("Claves", "Keys")
+            TRANSFER -> tr("Pasar a la TV", "Move to TV")
             CACHE -> tr("Caché", "Cache")
             ABOUT -> tr("Acerca de", "About")
         }
@@ -99,19 +101,19 @@ fun SettingsScreen(initial: String?, go: (String) -> Unit, back: () -> Unit, upd
                 Column(Modifier.width(230.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Section.entries.forEach { s -> Choice(s.label, section == s, Modifier.fillMaxWidth()) { section = s } }
                 }
-                Box(Modifier.weight(1f)) { SectionContent(section) }
+                Box(Modifier.weight(1f)) { SectionContent(section, go) }
             }
         } else {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(Section.entries) { s -> Choice(s.label, section == s) { section = s } }
             }
-            SectionContent(section)
+            SectionContent(section, go)
         }
     }
 }
 
 @Composable
-private fun SectionContent(section: Section) {
+private fun SectionContent(section: Section, go: (String) -> Unit) {
     if (section == Section.SOURCES) return SourcesList()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 720.dp),
@@ -122,6 +124,7 @@ private fun SectionContent(section: Section) {
             Section.DEBRID -> Debrid()
             Section.PLAYBACK -> Playback()
             Section.KEYS -> Keys()
+            Section.TRANSFER -> Transfer(go)
             Section.CACHE -> CacheOptions()
             Section.ABOUT -> About()
             Section.SOURCES -> Unit
@@ -134,6 +137,24 @@ private fun rememberUpdate(): ((AppSettings) -> AppSettings) -> Unit {
     val container = LocalContainer.current
     val scope = rememberCoroutineScope()
     return { change -> scope.launch { container.settings.update(change) } }
+}
+
+// ---------- Pasar a otro equipo ----------
+
+@Composable
+private fun Transfer(go: (String) -> Unit) {
+    val p = LocalPalette.current
+    Panel {
+        Text(tr("Lleva tus claves, fuentes y lista a otro equipo", "Take your keys, sources and list to another device"), style = Type.section, color = p.text)
+        Text(
+            tr(
+                "1. En la TV, abre esta misma pantalla y pulsa «Recibir aquí».\n2. Con este móvil, apunta la cámara al código QR.\n3. Toca «Abrir CinePR» y confirma.",
+                "1. On the TV, open this same screen and press “Receive here”.\n2. Point this phone's camera at the QR code.\n3. Tap “Open CinePR” and confirm.",
+            ),
+            style = Type.body, color = p.text,
+        )
+        CineButton(tr("Recibir aquí", "Receive here")) { go(Routes.RECEIVE) }
+    }
 }
 
 // ---------- Aspecto ----------
@@ -466,7 +487,7 @@ private fun About() {
 }
 
 @Composable
-private fun Toggle(title: String, note: String, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, note: String, value: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f)) {

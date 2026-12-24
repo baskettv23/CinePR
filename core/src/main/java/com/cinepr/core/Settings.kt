@@ -34,6 +34,8 @@ data class AppSettings(
     val autoSubtitles: Boolean = true,
     /** Pósters de BetterPosters, con género y nota. */
     val richPosters: Boolean = true,
+    /** Notificación cuando se estrena algo de Mi lista. */
+    val releaseAlerts: Boolean = false,
 )
 
 class SettingsStore(private val context: Context) {
@@ -57,6 +59,7 @@ class SettingsStore(private val context: Context) {
             p[AUTO_FALLBACK] = s.autoFallback
             p[AUTO_SUBS] = s.autoSubtitles
             p[RICH_POSTERS] = s.richPosters
+            p[RELEASE_ALERTS] = s.releaseAlerts
         }
     }
 
@@ -76,6 +79,7 @@ class SettingsStore(private val context: Context) {
             autoFallback = p[AUTO_FALLBACK] ?: d.autoFallback,
             autoSubtitles = p[AUTO_SUBS] ?: d.autoSubtitles,
             richPosters = p[RICH_POSTERS] ?: d.richPosters,
+            releaseAlerts = p[RELEASE_ALERTS] ?: d.releaseAlerts,
         )
     }
 
@@ -92,6 +96,7 @@ class SettingsStore(private val context: Context) {
         val AUTO_NEXT = booleanPreferencesKey("auto_next")
         val AUTO_FALLBACK = booleanPreferencesKey("auto_fallback")
         val AUTO_SUBS = booleanPreferencesKey("auto_subtitles")
+        val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val RICH_POSTERS = booleanPreferencesKey("rich_posters")
     }
 }

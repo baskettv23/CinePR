@@ -13,20 +13,55 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class LibraryData(
     val saved: List<Title> = emptyList(),
     val watching: List<WatchEntry> = emptyList(),
-)
+    /** Claves de lo ya visto: "movie:19" o "tv:1399:1:2". */
+    val seen: Set<String> = emptySet(),
+) {
+    /** Une dos listas. De lo que está a medias en las dos, vale lo más reciente. */
+    fun merge(other: LibraryData) = LibraryData(
+        saved = (saved + other.saved).distinctBy { it.key },
+        watching = (watching + other.watching).sortedByDescending { it.updatedAt }.distinctBy { it.playKey },
+        seen = seen + other.seen,
+    )
+}
 
-/** Mi lista y "seguir viendo", guardados en un único JSON privado de la app. */
+/** Mi lista, lo que está a medias y lo ya visto. Un JSON privado de la app por perfil. */
 class Library private constructor(context: Context) {
-    private val file = File(context.filesDir, "library.json")
+    private val dir = context.filesDir
+
+    @Volatile
+    private var file = fileOf(Profiles.get(context).current.id)
+
+    /** Última versión de cada archivo, para que cambiar de perfil no pierda una escritura pendiente. */
+    private val latest = ConcurrentHashMap<File, LibraryData>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
     private val state = MutableStateFlow(load())
     val data: StateFlow<LibraryData> = state.asStateFlow()
+
+    private fun fileOf(profile: String) = File(dir, if (profile == Profiles.MAIN) "library.json" else "library-$profile.json")
+
+    fun switchTo(profile: String) {
+        val next = fileOf(profile)
+        if (next == file) return
+        file = next
+        state.value = latest[next] ?: load()
+    }
+
+    fun delete(profile: String) {
+        val f = fileOf(profile)
+        latest.remove(f)
+        scope.launch { writeLock.withLock { f.delete() } }
+    }
+
+    fun merge(other: LibraryData) = change { it.merge(other) }
+
+    fun setSeen(playKey: String, on: Boolean) = change { it.copy(seen = if (on) it.seen + playKey else it.seen - playKey) }
 
     fun toggleSaved(title: Title) = change { d ->
         if (d.saved.any { it.key == title.key }) d.copy(saved = d.saved.filter { it.key != title.key })
@@ -44,9 +79,13 @@ class Library private constructor(context: Context) {
     }
 
     fun saveProgress(playKey: String, positionMs: Long, durationMs: Long) = change { d ->
-        d.copy(watching = d.watching.map {
-            if (it.playKey == playKey) it.copy(positionMs = positionMs, durationMs = durationMs, updatedAt = System.currentTimeMillis()) else it
-        })
+        d.copy(
+            watching = d.watching.map {
+                if (it.playKey == playKey) it.copy(positionMs = positionMs, durationMs = durationMs, updatedAt = System.currentTimeMillis()) else it
+            },
+            // Los créditos suelen ocupar el último 10 %.
+            seen = if (durationMs > 0 && positionMs > durationMs * 9 / 10) d.seen + playKey else d.seen,
+        )
     }
 
     fun removeWatching(playKey: String) = change { d -> d.copy(watching = d.watching.filter { it.playKey != playKey }) }
@@ -60,13 +99,16 @@ class Library private constructor(context: Context) {
 
     private fun change(block: (LibraryData) -> LibraryData) {
         state.update(block)
+        val target = file
+        latest[target] = state.value
         scope.launch {
             writeLock.withLock {
                 // Se escribe en un temporal y se renombra: un corte a mitad no daña la lista.
-                val tmp = File(file.path + ".tmp")
+                val data = latest[target] ?: return@withLock
+                val tmp = File(target.path + ".tmp")
                 runCatching {
-                    tmp.writeText(Network.json.encodeToString(LibraryData.serializer(), state.value))
-                    tmp.renameTo(file)
+                    tmp.writeText(Network.json.encodeToString(LibraryData.serializer(), data))
+                    tmp.renameTo(target)
                 }
             }
         }
@@ -74,6 +116,7 @@ class Library private constructor(context: Context) {
 
     private fun load(): LibraryData = runCatching {
         Network.json.decodeFromString(LibraryData.serializer(), file.readText())
+            .let { d -> d.copy(seen = d.seen + d.watching.filter { it.fraction > 0.95f }.map { it.playKey }) }
     }.getOrDefault(LibraryData())
 
     companion object {

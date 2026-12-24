@@ -58,6 +58,9 @@ class SecureStore(context: Context) {
         const val RD_CLIENT_SECRET = "rd_client_secret"
         const val RD_EXPIRES_AT = "rd_expires_at"
         const val SOURCES = "sources"
+
+        /** PIN para salir del perfil de niños. */
+        const val PIN = "kids_pin"
     }
 
     private companion object {

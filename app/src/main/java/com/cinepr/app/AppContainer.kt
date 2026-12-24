@@ -1,11 +1,14 @@
 package com.cinepr.app
 
 import android.app.Application
+import android.net.Uri
 import com.cinepr.app.playback.PlaybackHelper
 import com.cinepr.core.AppSettings
 import com.cinepr.core.Lang
 import com.cinepr.core.Library
 import com.cinepr.core.Network
+import com.cinepr.core.Profile
+import com.cinepr.core.Profiles
 import com.cinepr.core.SecureStore
 import com.cinepr.core.SettingsStore
 import com.cinepr.debrid.DebridManager
@@ -57,6 +60,7 @@ class AppContainer(app: Application) {
     val debrid = DebridManager(secure, http)
     val sources = SourceRepository(secure, http)
     val subtitles = SubtitleRepository(http, sources, app.cacheDir)
+    val profiles = Profiles.get(app)
     val library = Library.get(app)
     val playback = PlaybackHelper(this)
 
@@ -70,4 +74,18 @@ class AppContainer(app: Application) {
     val refreshTick: StateFlow<Int> = refreshState.asStateFlow()
 
     fun reloadMetadata() = refreshState.update { it + 1 }
+
+    /** Enlace cinepr:// con el que se abrió la app, pendiente de atender. */
+    val pendingLink = MutableStateFlow<Uri?>(null)
+
+    init {
+        metadata.kids = profiles.current.kids
+    }
+
+    fun switchProfile(p: Profile) {
+        profiles.select(p.id)
+        library.switchTo(p.id)
+        metadata.kids = p.kids
+        reloadMetadata()
+    }
 }

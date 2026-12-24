@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -35,15 +36,20 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.cinepr.app.AppContainer
+import com.cinepr.app.ui.screens.CalendarScreen
 import com.cinepr.app.ui.screens.DetailScreen
 import com.cinepr.app.ui.screens.ExploreScreen
 import com.cinepr.app.ui.screens.LibraryScreen
 import com.cinepr.app.ui.screens.ListScreen
 import com.cinepr.app.ui.screens.ListsScreen
 import com.cinepr.app.ui.screens.PersonScreen
+import com.cinepr.app.ui.screens.ProfilesScreen
+import com.cinepr.app.ui.screens.ReceiveScreen
+import com.cinepr.app.ui.screens.RouletteScreen
 import com.cinepr.app.ui.screens.SagaScreen
 import com.cinepr.app.ui.screens.SagasScreen
 import com.cinepr.app.ui.screens.SearchScreen
+import com.cinepr.app.ui.screens.SendScreen
 import com.cinepr.app.ui.screens.SettingsScreen
 import com.cinepr.app.ui.screens.SourcesScreen
 import com.cinepr.app.ui.screens.StreamsScreen
@@ -75,6 +81,16 @@ object Routes {
     fun list(source: String, type: String, id: String) = "list?source=${Uri.encode(source)}&type=$type&id=${Uri.encode(id)}"
     fun detail(type: MediaType, id: Int) = "detail/${type.name}/$id"
     fun detail(t: Title) = "detail/${t.type.name}/${t.id}"
+    const val ROULETTE = "roulette"
+    const val CALENDAR = "calendar"
+    const val PROFILES = "profiles"
+    const val RECEIVE = "receive"
+    fun send(link: Uri) = "send?h=${link.getQueryParameter("h")}&p=${link.getQueryParameter("p")}&k=${link.getQueryParameter("k")}"
+
+    /** Lo único que se puede abrir desde el perfil de niños. */
+    fun allowedForKids(route: String) =
+        route in setOf(MOVIES, SHOWS, LIBRARY, ROULETTE, PROFILES) || route.startsWith("detail/") || route.startsWith("streams/")
+
     fun person(id: Int) = "person/$id"
     fun streams(type: MediaType, id: Int, season: Int?, episode: Int?) = "streams/${type.name}/$id?s=${season ?: -1}&e=${episode ?: -1}"
 }
@@ -97,7 +113,19 @@ fun AppRoot() {
         }
     }
 
-    val go: (String) -> Unit = { nav.navigate(it) { launchSingleTop = true } }
+    val go: (String) -> Unit = {
+        if (container.profiles.current.kids && !Routes.allowedForKids(it)) {
+            Toast.makeText(context, tr("No está disponible en el perfil de niños", "Not available in the kids profile"), Toast.LENGTH_SHORT).show()
+        } else {
+            nav.navigate(it) { launchSingleTop = true }
+        }
+    }
+    val link by container.pendingLink.collectAsStateWithLifecycle()
+    LaunchedEffect(link) {
+        val l = link ?: return@LaunchedEffect
+        container.pendingLink.value = null
+        if (l.scheme == "cinepr" && l.host == "enviar") go(Routes.send(l))
+    }
     val back: () -> Unit = { nav.goBack() }
     val update: @Composable () -> Unit = {
         IconButtonBox(Icons.Filled.Refresh, tr("Actualizar", "Update")) { showUpdates = true }
@@ -136,6 +164,14 @@ fun AppRoot() {
                 arguments = listOf(navArgument("section") { type = NavType.StringType; nullable = true; defaultValue = null }),
             ) { e -> SettingsScreen(e.arguments?.getString("section"), go, back, update) }
             composable("detail/{type}/{id}", arguments = titleArgs) { e -> DetailScreen(e.mediaType(), e.titleId(), go, back) }
+            composable(Routes.ROULETTE) { RouletteScreen(go, back) }
+            composable(Routes.CALENDAR) { CalendarScreen(go, back) }
+            composable(Routes.PROFILES) { ProfilesScreen(back) }
+            composable(Routes.RECEIVE) { ReceiveScreen(back) }
+            composable(
+                "send?h={h}&p={p}&k={k}",
+                arguments = listOf("h", "p", "k").map { navArgument(it) { type = NavType.StringType; nullable = true; defaultValue = null } },
+            ) { e -> SendScreen(e.arguments?.getString("h"), e.arguments?.getString("p"), e.arguments?.getString("k"), back) }
             composable("person/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e -> PersonScreen(e.titleId(), go, back) }
             composable(
                 "streams/{type}/{id}?s={s}&e={e}",

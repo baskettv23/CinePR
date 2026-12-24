@@ -1,5 +1,6 @@
 package com.cinepr.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -32,11 +33,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (savedInstanceState == null) container.pendingLink.value = intent?.data
         setContent {
             val settings by container.settings.flow.collectAsStateWithLifecycle(container.initial)
             CompositionLocalProvider(LocalContainer provides container, LocalSettings provides settings) {
                 CineTheme(settings.theme) { AppRoot() }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        (application as CineApp).container.pendingLink.value = intent.data
     }
 }

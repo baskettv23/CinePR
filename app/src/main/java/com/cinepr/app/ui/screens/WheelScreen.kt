@@ -27,6 +27,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Text
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +86,7 @@ import com.cinepr.app.ui.Type
 import com.cinepr.app.ui.backdrop
 import com.cinepr.app.ui.marqueeStyle
 import com.cinepr.app.ui.perforation
+import com.cinepr.app.ui.press
 import com.cinepr.core.MediaType
 import com.cinepr.core.getOrNull
 import com.cinepr.core.tr
@@ -134,10 +137,13 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val shows = art[MediaType.TV].orEmpty()
     val noKey = tr("Falta la clave de TMDb", "TMDb key missing")
     val hasKey = container.metadata.hasTmdbKey()
-    val stops = listOf(
+    val profiles by container.profiles.data.collectAsStateWithLifecycle()
+    val kids = profiles.current.kids
+    val all = listOf(
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
         Stop(Routes.SHOWS, "Series", if (hasKey) tr("Temporadas y episodios", "Seasons and episodes") else noKey, shows.getOrNull(0)),
         Stop(Routes.SAGAS, "Sagas", tr("Completas y en orden", "Complete and in order"), movies.getOrNull(2)),
+        Stop(Routes.ROULETTE, tr("¿Qué veo?", "Surprise me"), tr("Gira y elige por ti", "Spin and let it choose"), movies.getOrNull(5)),
         Stop(
             Routes.LISTS, tr("Listas", "Lists"),
             when (lists) {
@@ -153,6 +159,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             tr("${library.saved.size} guardadas, ${library.watching.size} a medias", "${library.saved.size} saved, ${library.watching.size} in progress"),
             library.watching.firstOrNull()?.title?.backdrop ?: library.saved.firstOrNull()?.backdrop ?: shows.getOrNull(3),
         ),
+        Stop(Routes.CALENDAR, tr("Estrenos", "Releases"), tr("De lo que sigues", "From what you follow"), shows.getOrNull(4)),
         Stop(
             Routes.SOURCES, tr("Fuentes", "Sources"),
             when (active) {
@@ -169,6 +176,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
         ),
         Stop(Routes.SETTINGS, tr("Ajustes", "Settings"), tr("Tema ${p.name}", "${p.name} theme"), movies.getOrNull(4)),
     )
+    val stops = if (kids) all.filter { Routes.allowedForKids(it.route) } else all
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -180,9 +188,16 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
                 Text("CINE", style = Type.title, color = p.text)
                 Text("PR", style = Type.title, color = p.accent)
             }
-            CineButton(tr("Actualizar", "Update"), icon = Icons.Filled.Refresh, style = ButtonStyle.QUIET, onClick = onUpdate)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!hasKey && !kids) CineButton(tr("Traer del móvil", "From phone"), style = ButtonStyle.QUIET) { go(Routes.RECEIVE) }
+                Box(
+                    Modifier.press(CircleShape, label = tr("Perfil: ${profiles.current.name}", "Profile: ${profiles.current.name}")) { go(Routes.PROFILES) }.padding(4.dp),
+                ) { ProfileBadge(profiles.current, 36) }
+                if (!kids) CineButton(tr("Actualizar", "Update"), icon = Icons.Filled.Refresh, style = ButtonStyle.QUIET, onClick = onUpdate)
+            }
         }
-        Wheel(stops, Modifier.fillMaxWidth().weight(1f)) { go(it.route) }
+        // Al cambiar el número de boletos la rueda empieza de nuevo por el primero.
+        key(stops.size) { Wheel(stops, Modifier.fillMaxWidth().weight(1f)) { go(it.route) } }
     }
 }
 
