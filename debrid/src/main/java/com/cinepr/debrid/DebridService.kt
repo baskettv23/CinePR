@@ -39,8 +39,15 @@ interface DebridService {
 
     fun disconnect()
 
-    /** Convierte un magnet en un enlace directo. Cancelar la recolección detiene la espera. */
-    fun resolve(magnet: String, hint: FileHint = FileHint()): Flow<ResolveState>
+    /**
+     * Convierte un magnet en un enlace directo. Cancelar la recolección detiene la espera.
+     * Con [onlyReady] falla enseguida si el servicio no lo tiene ya descargado, y no deja nada
+     * nuevo en la cuenta: es lo que se usa al probar enlaces automáticamente.
+     */
+    fun resolve(magnet: String, hint: FileHint = FileHint(), onlyReady: Boolean = false): Flow<ResolveState>
+
+    /** De estos hashes, los que están listos para ver al instante. Vacío si el servicio no lo dice. */
+    suspend fun ready(hashes: List<String>): Set<String> = emptySet()
 
     suspend fun cloud(): Outcome<List<CloudItem>>
 

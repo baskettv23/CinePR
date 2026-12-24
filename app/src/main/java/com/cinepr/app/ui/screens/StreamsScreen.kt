@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cinepr.app.AppContainer
+import com.cinepr.app.playback.TitleSession
+import com.cinepr.app.playback.Watching
 import com.cinepr.app.ui.ButtonStyle
 import com.cinepr.app.ui.Choice
 import com.cinepr.app.ui.CineButton
@@ -49,12 +52,12 @@ import com.cinepr.app.ui.ProgressLine
 import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.Type
-import com.cinepr.app.ui.launchPlayer
+import com.cinepr.app.ui.launchSession
 import com.cinepr.app.ui.press
+import com.cinepr.core.AppSettings
 import com.cinepr.core.Format
 import com.cinepr.core.MediaType
 import com.cinepr.core.Outcome
-import com.cinepr.core.WatchEntry
 import com.cinepr.core.tr
 import com.cinepr.debrid.DebridService
 import com.cinepr.debrid.FileHint
@@ -62,12 +65,12 @@ import com.cinepr.debrid.ResolveState
 import com.cinepr.metadata.TitleDetail
 import com.cinepr.sources.SourceBatch
 import com.cinepr.sources.StreamItem
-import com.cinepr.sources.StreamQuery
 import com.cinepr.sources.StreamRanker
 import com.cinepr.sources.StreamSort
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -78,6 +81,8 @@ data class StreamsState(
     /** Cuántas fuentes se están consultando. */
     val asked: Int = 0,
     val searching: Boolean = true,
+    /** Hashes que el servicio debrid ya tiene listos. */
+    val ready: Set<String> = emptySet(),
 )
 
 class StreamsViewModel(
@@ -107,8 +112,16 @@ class StreamsViewModel(
                 }
             }
             _state.update { it.copy(detail = d, asked = container.sources.sources.value.count { s -> s.enabled && s.canPlay }) }
-            val query = StreamQuery(type, d.title.name, d.originalName, d.title.year, d.imdbId, id, season, episode)
-            container.sources.streams(query).collect { batch -> _state.update { it.copy(batches = it.batches + batch) } }
+            val query = Watching(d, season, episode).query
+            // Se adelantan mientras se elige; así al reproducir ya están.
+            d.imdbId?.let { imdb -> launch { container.subtitles.warm(type, imdb, season, episode) } }
+            container.sources.streams(query).collect { batch ->
+                _state.update { it.copy(batches = it.batches + batch) }
+                launch {
+                    val ready = container.playback.ready(batch.items)
+                    if (ready.isNotEmpty()) _state.update { it.copy(ready = it.ready + ready) }
+                }
+            }
             _state.update { it.copy(searching = false) }
         }
     }
@@ -119,6 +132,50 @@ class ResolveViewModel : ViewModel() {
     private val _state = MutableStateFlow<ResolveState?>(null)
     val state = _state.asStateFlow()
     private var job: Job? = null
+
+    /** Resultado que acabó funcionando; puede no ser el que se tocó. */
+    var opened: StreamItem? = null
+        private set
+    private var skip = false
+
+    /**
+     * Abre [chosen] y, si falla, sigue solo con los demás de [list]. El elegido puede quedarse
+     * descargando el tiempo que haga falta; los demás solo valen si están listos.
+     */
+    fun start(container: AppContainer, w: Watching, list: List<StreamItem>, chosen: StreamItem, settings: AppSettings) {
+        job?.cancel()
+        skip = false
+        opened = chosen
+        val service = container.debrid.active(settings.preferredDebrid) ?: return
+        _state.value = ResolveState.Working(tr("Conectando con ${service.name}", "Connecting to ${service.name}"))
+        job = viewModelScope.launch {
+            var failure = ""
+            service.resolve(chosen.magnet.orEmpty(), w.hint(chosen)).takeWhile { !skip }.collect {
+                if (it is ResolveState.Failed) failure = it.message else _state.value = it
+            }
+            if (_state.value is ResolveState.Ready) return@launch
+            if (!settings.autoFallback && !skip) {
+                _state.value = ResolveState.Failed(failure)
+                return@launch
+            }
+            val others = list.filter { it.key != chosen.key }.take(6)
+            others.forEachIndexed { i, item ->
+                _state.value = ResolveState.Working(tr("Ese no salió. Probando otro (${i + 1} de ${others.size})", "That one didn't work. Trying another (${i + 1} of ${others.size})"))
+                val url = container.playback.openIfReady(w, item, settings)
+                if (url != null) {
+                    opened = item
+                    _state.value = ResolveState.Ready(url, item.title)
+                    return@launch
+                }
+            }
+            _state.value = ResolveState.Failed(failure.ifEmpty { tr("Ninguno de los siguientes está listo. Elige otro de la lista", "None of the next ones are ready. Pick another from the list") })
+        }
+    }
+
+    /** Deja de esperar por el elegido y pasa al siguiente. */
+    fun tryAnother() {
+        skip = true
+    }
 
     fun start(service: DebridService, magnet: String, hint: FileHint = FileHint()) {
         job?.cancel()
@@ -148,24 +205,33 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
 
     val all = remember(state.batches) { state.batches.flatMap { it.items } }
     val qualities = remember(all) { all.map { it.quality }.distinct().sortedDescending() }
-    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language) {
-        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language)
+    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language, state.ready) {
+        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language, state.ready)
     }
     val d = state.detail
     val label = d?.title?.name.orEmpty() + if (season != null) " T$season E$episode" else ""
 
-    fun play(url: String, headers: Map<String, String> = emptyMap()) {
-        val title = d?.title ?: return
-        launchPlayer(context, container, p, url, label, WatchEntry(playKey(type, id, season, episode), title, season, episode), headers)
+    val scope = rememberCoroutineScope()
+    var opening by remember { mutableStateOf(false) }
+
+    fun play(item: StreamItem, url: String) {
+        val detail = d ?: return
+        if (opening) return
+        opening = true
+        val w = Watching(detail, season, episode)
+        scope.launch {
+            val first = container.playback.item(w, item, url, settings)
+            launchSession(context, container, p, TitleSession(container, settings, w, shown, item, first), w.entry)
+            opening = false
+        }
     }
 
     fun open(item: StreamItem) {
+        val detail = d ?: return
         val url = item.url
-        val magnet = item.magnet
-        val service = container.debrid.active(settings.preferredDebrid)
         when {
-            url != null -> play(url, item.headers)
-            magnet != null && service != null -> resolver.start(service, magnet, FileHint(item.fileName, season, episode, item.fileIndex))
+            url != null -> play(item, url)
+            item.magnet != null && container.debrid.configured().isNotEmpty() -> resolver.start(container, Watching(detail, season, episode), shown, item, settings)
             else -> needsService = item
         }
     }
@@ -184,7 +250,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { SearchStatus(state, shown.size) }
+                item { SearchStatus(state, shown.size, opening) }
                 if (all.isNotEmpty()) {
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -198,7 +264,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
                         }
                     }
                 }
-                items(shown, key = { it.key }) { StreamRow(it) { open(it) } }
+                items(shown, key = { it.key }) { StreamRow(it, it.infoHash in state.ready) { open(it) } }
                 if (!state.searching && shown.isEmpty()) item {
                     Notice(
                         tr("Ninguna fuente lo tiene", "No source has it"),
@@ -211,7 +277,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
         }
     }
 
-    ResolveDialog(resolving, resolver::close) { play(it) }
+    ResolveDialog(resolving, resolver::close, resolver::tryAnother) { url -> resolver.opened?.let { play(it, url) } }
 
     needsService?.let { item ->
         val none = tr("No hay ninguna app que abra magnets", "No app can open magnets")
@@ -244,23 +310,24 @@ private fun qualityName(q: Int) = when (q) {
 }
 
 @Composable
-private fun SearchStatus(state: StreamsState, count: Int) {
+private fun SearchStatus(state: StreamsState, count: Int, opening: Boolean) {
     val p = LocalPalette.current
     val failed = state.batches.filter { it.error != null }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            if (state.searching) tr("Respondieron ${state.batches.size} de ${state.asked} fuentes", "${state.batches.size} of ${state.asked} sources responded")
+            if (opening) tr("Preparando subtítulos y vídeo", "Preparing subtitles and video")
+            else if (state.searching) tr("Respondieron ${state.batches.size} de ${state.asked} fuentes", "${state.batches.size} of ${state.asked} sources responded")
             else if (count == 1) tr("1 resultado", "1 result") else tr("$count resultados", "$count results"),
             style = Type.strong, color = p.text,
         )
-        if (state.searching) ProgressLine(null)
+        if (state.searching || opening) ProgressLine(null)
         failed.forEach { Text("${it.source.name}: ${it.error}", style = Type.small, color = p.muted) }
     }
 }
 
 /** Fila con forma de boleto: calidad en el talón de color; tamaño, seeds y fuente en el cuerpo. */
 @Composable
-private fun StreamRow(s: StreamItem, onClick: () -> Unit) {
+private fun StreamRow(s: StreamItem, ready: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().press(RoundedCornerShape(10.dp), focusScale = 1.02f, onClick = onClick).background(p.roomRaised).heightIn(min = 84.dp),
@@ -277,7 +344,11 @@ private fun StreamRow(s: StreamItem, onClick: () -> Unit) {
             val facts = listOfNotNull(
                 s.sizeBytes?.let(Format::bytes),
                 s.seeds?.let { "$it seeds" },
-                if (s.isDirect) tr("Enlace directo", "Direct link") else "Torrent",
+                when {
+                    s.isDirect -> tr("Enlace directo", "Direct link")
+                    ready -> tr("Listo para ver", "Ready to watch")
+                    else -> "Torrent"
+                },
             )
             Text(facts.joinToString("   "), style = Type.small, color = p.text)
             Text((listOf(s.sourceName) + s.tags).joinToString(", "), style = Type.small, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -286,7 +357,7 @@ private fun StreamRow(s: StreamItem, onClick: () -> Unit) {
 }
 
 @Composable
-fun ResolveDialog(state: ResolveState?, onClose: () -> Unit, onReady: (String) -> Unit) {
+fun ResolveDialog(state: ResolveState?, onClose: () -> Unit, onAnother: (() -> Unit)? = null, onReady: (String) -> Unit) {
     val p = LocalPalette.current
     LaunchedEffect(state) {
         if (state is ResolveState.Ready) {
@@ -321,5 +392,11 @@ fun ResolveDialog(state: ResolveState?, onClose: () -> Unit, onReady: (String) -
             }
         },
         confirmButton = { CineButton(tr("Cerrar", "Close"), style = ButtonStyle.PAPER, onClick = onClose) },
+        dismissButton = {
+            // Con porcentaje a la vista, el servicio lo está descargando y puede tardar.
+            if (onAnother != null && state is ResolveState.Working && state.progress != null) {
+                CineButton(tr("Probar otro", "Try another"), style = ButtonStyle.QUIET, onClick = onAnother)
+            }
+        },
     )
 }

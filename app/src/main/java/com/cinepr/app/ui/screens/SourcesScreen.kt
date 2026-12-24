@@ -166,6 +166,7 @@ private fun SourceCard(s: SourceConfig, onToggle: (Boolean) -> Unit, onUp: (() -
                 "Sus ${s.catalogs.size} listas están en Listas. No ofrece vídeos.",
                 "Its ${s.catalogs.size} lists are under Lists. It offers no videos.",
             )
+            !s.hasStreams && s.hasSubtitles -> tr("Da subtítulos. Se usan solos al reproducir.", "Provides subtitles. They're used automatically during playback.")
             !s.hasStreams -> tr("Este addon no ofrece vídeos ni listas, así que no se usa.", "This addon offers no videos or lists, so it isn't used.")
             else -> s.description
         }

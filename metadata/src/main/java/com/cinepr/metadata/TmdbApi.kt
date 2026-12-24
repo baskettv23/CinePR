@@ -19,6 +19,33 @@ data class TmdbItem(
     @SerialName("vote_average") val voteAverage: Double = 0.0,
     val overview: String = "",
     @SerialName("media_type") val mediaType: String? = null,
+    @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
+    @SerialName("vote_count") val voteCount: Int = 0,
+    val character: String? = null,
+)
+
+@Serializable
+data class TmdbVideo(
+    val key: String = "",
+    val site: String = "",
+    val type: String = "",
+    @SerialName("iso_639_1") val language: String? = null,
+)
+
+@Serializable
+data class TmdbVideos(val results: List<TmdbVideo> = emptyList())
+
+@Serializable
+data class TmdbPersonCredits(val cast: List<TmdbItem> = emptyList())
+
+@Serializable
+data class TmdbPerson(
+    val id: Int = 0,
+    val name: String = "",
+    val biography: String = "",
+    val birthday: String? = null,
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("combined_credits") val credits: TmdbPersonCredits? = null,
 )
 
 @Serializable
@@ -42,6 +69,7 @@ data class TmdbGenres(val genres: List<TmdbGenre> = emptyList())
 
 @Serializable
 data class TmdbCast(
+    val id: Int = 0,
     val name: String = "",
     val character: String? = null,
     @SerialName("profile_path") val profilePath: String? = null,
@@ -81,6 +109,7 @@ data class TmdbDetail(
     val credits: TmdbCredits? = null,
     @SerialName("external_ids") val externalIds: TmdbExternalIds? = null,
     val recommendations: TmdbPage? = null,
+    val videos: TmdbVideos? = null,
     @SerialName("belongs_to_collection") val collection: TmdbCollectionHit? = null,
 )
 
@@ -158,8 +187,16 @@ interface TmdbApi {
     suspend fun detail(
         @Path("type") type: String,
         @Path("id") id: Int,
-        @Query("append_to_response") append: String = "credits,external_ids,recommendations",
+        @Query("append_to_response") append: String = "credits,external_ids,recommendations,videos",
+        /** Sin esto solo llegan los vídeos del idioma pedido, y muchas veces no hay tráiler doblado. */
+        @Query("include_video_language") videoLanguages: String = "es,en",
     ): TmdbDetail
+
+    @GET("{type}/{id}/external_ids")
+    suspend fun externalIds(@Path("type") type: String, @Path("id") id: Int): TmdbExternalIds
+
+    @GET("person/{id}")
+    suspend fun person(@Path("id") id: Int, @Query("append_to_response") append: String = "combined_credits"): TmdbPerson
 
     @GET("tv/{id}/season/{season}")
     suspend fun season(@Path("id") id: Int, @Path("season") season: Int): TmdbSeason

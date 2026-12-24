@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.util.concurrent.ConcurrentHashMap
 
 enum class Catalog { TRENDING, POPULAR, TOP_RATED, RECENT }
 
@@ -38,7 +39,11 @@ data class TitleDetail(
     val similar: List<Title>,
     /** Saga a la que pertenece la película, si TMDb la conoce. */
     val saga: SagaHit? = null,
+    /** ID del tráiler en YouTube. */
+    val trailer: String? = null,
 )
+
+data class Person(val name: String, val biography: String, val photo: String?, val titles: List<Title>)
 
 /** Valores que vienen de secrets.properties en tiempo de compilación (pueden estar vacíos). */
 data class BuildKeys(val tmdb: String, val omdb: String)
@@ -141,8 +146,38 @@ class MetadataRepository(
             cast = d.credits?.cast.orEmpty().take(15),
             seasons = d.seasons.filter { it.episodeCount > 0 }.sortedBy { if (it.number == 0) Int.MAX_VALUE else it.number },
             saga = d.collection?.takeIf { it.id != 0 }?.let { SagaHit(it.id, SagaNames.clean(it.name), it.posterPath) },
+            trailer = pickTrailer(d.videos?.results.orEmpty(), Lang.tag.substringBefore('-')),
             similar = d.recommendations?.results.orEmpty().filter { it.id != 0 }.map { it.toTitle(type) },
         )
+    }
+
+    private val imdbIds = ConcurrentHashMap<String, String>()
+    private val imdbGate = Semaphore(6)
+
+    /** ID de IMDb de un título. Se recuerda, y además TMDb queda en la caché de disco. */
+    suspend fun imdbId(type: MediaType, id: Int): String? {
+        val key = "${type.tmdbPath}:$id"
+        val known = imdbIds[key]
+        if (known != null) return known.ifEmpty { null }
+        val r = tmdbCall { imdbGate.withPermit { tmdb.externalIds(type.tmdbPath, id).imdbId.orEmpty() } }
+        return (r as? Outcome.Ok)?.value?.also { imdbIds[key] = it }?.ifEmpty { null }
+    }
+
+    /** Filmografía de una persona: primero lo más visto; fuera programas de entrevistas y noticias. */
+    suspend fun person(id: Int): Outcome<Person> = tmdbCall {
+        val p = tmdb.person(id)
+        val titles = p.credits?.cast.orEmpty()
+            .filter { it.genreIds.none { g -> g == TALK_SHOW || g == NEWS } }
+            .sortedByDescending { it.voteCount }
+            .mapNotNull {
+                when (it.mediaType) {
+                    "movie" -> it.toTitle(MediaType.MOVIE)
+                    "tv" -> it.toTitle(MediaType.TV)
+                    else -> null
+                }
+            }
+            .distinctBy { it.key }
+        Person(p.name, p.biography, p.profilePath, titles)
     }
 
     /** Evita lanzar decenas de peticiones a la vez cuando la portada de sagas entra en pantalla. */
@@ -227,6 +262,15 @@ class MetadataRepository(
     }
 
     companion object {
+        private const val TALK_SHOW = 10767
+        private const val NEWS = 10763
+
+        /** Tráiler en el idioma de la app; si no hay, en cualquier otro. */
+        internal fun pickTrailer(videos: List<TmdbVideo>, language: String): String? =
+            videos.filter { it.site == "YouTube" && it.key.isNotBlank() && (it.type == "Trailer" || it.type == "Teaser") }
+                .minByOrNull { (if (it.language == language) 0 else 2) + (if (it.type == "Trailer") 0 else 1) }
+                ?.key
+
         /** Sin repetidas y por fecha. Las que no tienen fecha están anunciadas y van al final. */
         internal fun arrange(parts: List<TmdbItem>, today: String = LocalDateText.today()): List<SagaMovie> =
             parts.filter { it.id != 0 }

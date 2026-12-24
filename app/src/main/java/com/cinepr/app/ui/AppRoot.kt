@@ -1,5 +1,6 @@
 package com.cinepr.app.ui
 
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -39,6 +40,7 @@ import com.cinepr.app.ui.screens.ExploreScreen
 import com.cinepr.app.ui.screens.LibraryScreen
 import com.cinepr.app.ui.screens.ListScreen
 import com.cinepr.app.ui.screens.ListsScreen
+import com.cinepr.app.ui.screens.PersonScreen
 import com.cinepr.app.ui.screens.SagaScreen
 import com.cinepr.app.ui.screens.SagasScreen
 import com.cinepr.app.ui.screens.SearchScreen
@@ -50,7 +52,11 @@ import com.cinepr.app.ui.screens.WheelScreen
 import com.cinepr.core.MediaType
 import com.cinepr.core.Title
 import com.cinepr.core.tr
+import com.cinepr.core.WatchEntry
+import com.cinepr.player.PlayItem
+import com.cinepr.player.PlaySession
 import com.cinepr.player.PlayerActivity
+import com.cinepr.player.PlayerBridge
 
 object Routes {
     const val WHEEL = "wheel"
@@ -69,6 +75,7 @@ object Routes {
     fun list(source: String, type: String, id: String) = "list?source=${Uri.encode(source)}&type=$type&id=${Uri.encode(id)}"
     fun detail(type: MediaType, id: Int) = "detail/${type.name}/$id"
     fun detail(t: Title) = "detail/${t.type.name}/${t.id}"
+    fun person(id: Int) = "person/$id"
     fun streams(type: MediaType, id: Int, season: Int?, episode: Int?) = "streams/${type.name}/$id?s=${season ?: -1}&e=${episode ?: -1}"
 }
 
@@ -129,6 +136,7 @@ fun AppRoot() {
                 arguments = listOf(navArgument("section") { type = NavType.StringType; nullable = true; defaultValue = null }),
             ) { e -> SettingsScreen(e.arguments?.getString("section"), go, back, update) }
             composable("detail/{type}/{id}", arguments = titleArgs) { e -> DetailScreen(e.mediaType(), e.titleId(), go, back) }
+            composable("person/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e -> PersonScreen(e.titleId(), go, back) }
             composable(
                 "streams/{type}/{id}?s={s}&e={e}",
                 arguments = titleArgs + listOf(
@@ -179,16 +187,15 @@ private fun Scope.popEnter(on: Boolean): EnterTransition =
 private fun Scope.popExit(on: Boolean): ExitTransition =
     if (on) fadeOut(tween(200)) + scaleOut(tween(340), targetScale = 0.88f) else ExitTransition.None
 
-/** Abre el reproductor y, si se conoce el título, lo apunta en "seguir viendo". */
-fun launchPlayer(
-    context: android.content.Context,
-    container: AppContainer,
-    palette: Palette,
-    url: String,
-    label: String,
-    entry: com.cinepr.core.WatchEntry? = null,
-    headers: Map<String, String> = emptyMap(),
-) {
-    entry?.let(container.library::startWatching)
-    context.startActivity(PlayerActivity.intent(context, url, label, entry?.playKey, headers, palette.accent.toArgb()))
+/** Abre un vídeo suelto (Bóveda): sin título conocido no hay progreso, alternativas ni siguiente. */
+fun launchPlayer(context: Context, palette: Palette, url: String, label: String) {
+    PlayerBridge.session = null
+    context.startActivity(PlayerActivity.intent(context, PlayItem(url, label), palette.accent.toArgb()))
+}
+
+/** Abre un título con todo: progreso, otro enlace si falla y episodio siguiente. */
+fun launchSession(context: Context, container: AppContainer, palette: Palette, session: PlaySession, entry: WatchEntry) {
+    container.library.startWatching(entry)
+    PlayerBridge.session = session
+    context.startActivity(PlayerActivity.intent(context, session.current, palette.accent.toArgb()))
 }

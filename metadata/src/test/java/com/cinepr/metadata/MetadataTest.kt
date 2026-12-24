@@ -26,6 +26,16 @@ class MetadataTest {
     }
 
     @Test
+    fun prefiereElTrailerDoblado() {
+        fun v(k: String, t: String, l: String, site: String = "YouTube") = TmdbVideo(k, site, t, l)
+        val all = listOf(v("a", "Trailer", "en"), v("b", "Teaser", "es"), v("c", "Trailer", "es"), v("d", "Clip", "es"), v("e", "Trailer", "es", "Vimeo"))
+        assertEquals("c", MetadataRepository.pickTrailer(all, "es"))
+        assertEquals("b", MetadataRepository.pickTrailer(all.take(2), "es"))
+        assertEquals("a", MetadataRepository.pickTrailer(all.take(1), "es"))
+        assertEquals(null, MetadataRepository.pickTrailer(all.takeLast(2), "es"))
+    }
+
+    @Test
     fun limpiaNombresDeSaga() {
         assertEquals("Toy Story", SagaNames.clean("Toy Story - Colección"))
         assertEquals("Insidious", SagaNames.clean("Insidious Collection"))

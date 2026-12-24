@@ -26,6 +26,14 @@ data class AppSettings(
     val cacheMb: Int = 100,
     val animations: Boolean = true,
     val checkUpdates: Boolean = true,
+    /** Al terminar un episodio, pone el siguiente. */
+    val autoNext: Boolean = true,
+    /** Si un enlace falla, prueba con otro resultado. */
+    val autoFallback: Boolean = true,
+    /** Subtítulos en el idioma de la app cuando el audio está en otro. */
+    val autoSubtitles: Boolean = true,
+    /** Pósters de BetterPosters, con género y nota. */
+    val richPosters: Boolean = true,
 )
 
 class SettingsStore(private val context: Context) {
@@ -45,6 +53,10 @@ class SettingsStore(private val context: Context) {
             p[CACHE_MB] = s.cacheMb
             p[ANIMATIONS] = s.animations
             p[CHECK_UPDATES] = s.checkUpdates
+            p[AUTO_NEXT] = s.autoNext
+            p[AUTO_FALLBACK] = s.autoFallback
+            p[AUTO_SUBS] = s.autoSubtitles
+            p[RICH_POSTERS] = s.richPosters
         }
     }
 
@@ -60,6 +72,10 @@ class SettingsStore(private val context: Context) {
             cacheMb = p[CACHE_MB] ?: d.cacheMb,
             animations = p[ANIMATIONS] ?: d.animations,
             checkUpdates = p[CHECK_UPDATES] ?: d.checkUpdates,
+            autoNext = p[AUTO_NEXT] ?: d.autoNext,
+            autoFallback = p[AUTO_FALLBACK] ?: d.autoFallback,
+            autoSubtitles = p[AUTO_SUBS] ?: d.autoSubtitles,
+            richPosters = p[RICH_POSTERS] ?: d.richPosters,
         )
     }
 
@@ -73,5 +89,9 @@ class SettingsStore(private val context: Context) {
         val CACHE_MB = intPreferencesKey("cache_mb")
         val ANIMATIONS = booleanPreferencesKey("animations")
         val CHECK_UPDATES = booleanPreferencesKey("check_updates")
+        val AUTO_NEXT = booleanPreferencesKey("auto_next")
+        val AUTO_FALLBACK = booleanPreferencesKey("auto_fallback")
+        val AUTO_SUBS = booleanPreferencesKey("auto_subtitles")
+        val RICH_POSTERS = booleanPreferencesKey("rich_posters")
     }
 }

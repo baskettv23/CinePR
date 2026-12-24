@@ -162,6 +162,27 @@ class SourcesTest {
     }
 
     @Test
+    fun eligeElSubtituloDeLaMismaVersion() {
+        val hits = SubtitleRanker.parse(
+            """{"subtitles":[
+              {"id":"1","url":"https://s.org/1","lang":"eng","movieReleaseName":"Movie.1968.1080p.BluRay.x264-HV"},
+              {"id":"2","url":"https://s.org/2","lang":"spa","movieReleaseName":"Movie DVDRip"},
+              {"id":"3","url":"https://s.org/3","lang":"spa","movieReleaseName":"Movie.1968.1080p.BluRay.x264-HV","subtitleFileName":"m.srt"},
+              {"id":"4","url":"https://s.org/4","lang":"spa","movieReleaseName":"Movie.1968.1080p.BluRay.x264-HV","subtitleFileName":"m.sub"}]}""",
+        )
+        assertEquals(listOf("https://s.org/3", "https://s.org/2"), SubtitleRanker.best(hits, "es", "Movie.1968.1080p.BluRay.x264-HV.mkv").map { it.url })
+    }
+
+    @Test
+    fun loListoGanaACalidadPeroNoAIdioma() {
+        val uhd = StreamItem("S", 0, "uhd", quality = 1080, seeds = 90, infoHash = "a", magnet = "magnet:?x")
+        val hd = uhd.copy(title = "hd", infoHash = "b", quality = 720)
+        val la = uhd.copy(title = "la", infoHash = "c", quality = 480, tags = listOf("Latino"))
+        assertEquals("hd", StreamRanker.arrange(listOf(uhd, hd), StreamSort.BEST, 1080, language = "es-MX", ready = setOf("b")).first().title)
+        assertEquals("la", StreamRanker.arrange(listOf(uhd, hd, la), StreamSort.BEST, 1080, language = "es-MX", ready = setOf("b")).first().title)
+    }
+
+    @Test
     fun noConfundeAnioConCalidad() {
         assertEquals(0, StreamParser.quality("Pelicula 1927"))
         assertEquals(2160, StreamParser.quality("Show 4K HDR"))

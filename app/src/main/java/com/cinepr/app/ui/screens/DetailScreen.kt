@@ -1,5 +1,8 @@
 package com.cinepr.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,7 +181,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
                         }
                     }
                 }
-                if (d.cast.isNotEmpty()) item { Cast(d, side) }
+                if (d.cast.isNotEmpty()) item { Cast(d, side, go) }
                 if (d.similar.isNotEmpty()) item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(tr("Parecidas", "Similar"), style = Type.section, color = LocalPalette.current.text, modifier = Modifier.padding(horizontal = side))
@@ -256,6 +260,14 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
                     style = ButtonStyle.QUIET,
                 ) { container.library.toggleSaved(d.title) }
             }
+            d.trailer?.let { video ->
+                val context = LocalContext.current
+                val none = tr("No hay ninguna app para abrir el tráiler", "No app can open the trailer")
+                CineButton(tr("Ver tráiler", "Watch trailer"), icon = Icons.Filled.PlayArrow, style = ButtonStyle.QUIET) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$video"))) }
+                        .onFailure { Toast.makeText(context, none, Toast.LENGTH_LONG).show() }
+                }
+            }
             d.saga?.let { saga ->
                 CineButton(tr("Saga completa: ${saga.name}", "Full saga: ${saga.name}"), style = ButtonStyle.QUIET) { go(Routes.saga(saga.id)) }
             }
@@ -326,14 +338,14 @@ private fun EpisodeRow(e: TmdbEpisode, seen: WatchEntry?, modifier: Modifier, on
 }
 
 @Composable
-private fun Cast(d: TitleDetail, side: androidx.compose.ui.unit.Dp) {
+private fun Cast(d: TitleDetail, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
     val p = LocalPalette.current
     val metadata = LocalContainer.current.metadata
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Reparto", "Cast"), style = Type.section, color = p.text, modifier = Modifier.padding(horizontal = side))
         LazyRow(contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(d.cast) { c ->
-                Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(100.dp).press(RoundedCornerShape(10.dp), label = tr("Ver filmografía", "See filmography")) { go(Routes.person(c.id)) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AsyncImage(metadata.image(c.profilePath, "w185"), null, Modifier.size(76.dp).clip(CircleShape).background(p.roomRaised), contentScale = ContentScale.Crop)
                     Text(c.name, style = Type.small, color = p.text, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
                     Text(c.character.orEmpty(), style = Type.small, color = p.muted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)

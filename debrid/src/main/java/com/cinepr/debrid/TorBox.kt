@@ -15,7 +15,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
@@ -88,7 +92,11 @@ internal interface TbApi {
 
     @Multipart
     @POST("torrents/createtorrent")
-    suspend fun create(@Part("magnet") magnet: RequestBody, @Part("allow_zip") allowZip: RequestBody): TbResponse<TbCreated>
+    suspend fun create(@Part("magnet") magnet: RequestBody, @Part("allow_zip") allowZip: RequestBody, @Part("add_only_if_cached") onlyCached: RequestBody): TbResponse<TbCreated>
+
+    /** Con format=list la respuesta es una lista de los que están en caché, o null si no hay ninguno. */
+    @GET("torrents/checkcached")
+    suspend fun cached(@Query("hash") hashes: String, @Query("format") format: String = "list"): TbResponse<JsonElement>
 
     /** Este endpoint exige la clave en la URL; la cabecera no le sirve. */
     @GET("torrents/requestdl")
@@ -96,6 +104,13 @@ internal interface TbApi {
 
     @POST("torrents/controltorrent")
     suspend fun control(@Body body: TbControl): TbResponse<JsonElement>
+}
+
+/** Admite las dos formas de la respuesta: lista de objetos con "hash", u objeto cuyas claves son los hashes. */
+internal fun cachedHashes(data: JsonElement?): Set<String> = when (data) {
+    is JsonArray -> data.mapNotNull { ((it as? JsonObject)?.get("hash") as? JsonPrimitive)?.contentOrNull?.lowercase() }.toSet()
+    is JsonObject -> data.keys.map { it.lowercase() }.toSet()
+    else -> emptySet()
 }
 
 class TorBox(private val secure: SecureStore, client: OkHttpClient) : DebridService {
@@ -132,11 +147,11 @@ class TorBox(private val secure: SecureStore, client: OkHttpClient) : DebridServ
 
     override fun disconnect() = secure.put(SecureStore.Keys.TORBOX, null)
 
-    override fun resolve(magnet: String, hint: FileHint): Flow<ResolveState> = flow {
+    override fun resolve(magnet: String, hint: FileHint, onlyReady: Boolean): Flow<ResolveState> = flow {
         emit(ResolveState.Working(tr("Enviando a TorBox", "Sending to TorBox")))
         val text = "text/plain".toMediaType()
         // allow_zip=false: con torrents de muchos archivos TorBox los comprimiría y no se podrían reproducir.
-        val id = api.create(magnet.toRequestBody(text), "false".toRequestBody(text)).orThrow().torrentId
+        val id = api.create(magnet.toRequestBody(text), "false".toRequestBody(text), onlyReady.toString().toRequestBody(text)).orThrow().torrentId
             ?: throw UserFacingException(tr("TorBox puso el torrent en cola. Míralo más tarde en la Bóveda", "TorBox queued the torrent. Check the Vault later"))
         var attempt = 0
         while (true) {
@@ -147,11 +162,22 @@ class TorBox(private val secure: SecureStore, client: OkHttpClient) : DebridServ
                 emit(ResolveState.Ready(api.link(key(), id, file.id).orThrow(), file.shortName ?: file.name.substringAfterLast('/')))
                 return@flow
             }
+            if (onlyReady && attempt >= 3) throw UserFacingException(tr("Todavía no está listo en TorBox", "Not ready yet at TorBox"))
             emit(ResolveState.Working(tr("Descargando en TorBox", "Downloading at TorBox"), t.progress.toFloat().coerceIn(0f, 1f)))
             // Lo que ya está en su caché aparece en un par de segundos; después basta con preguntar cada 10 s.
             delay(if (attempt++ < 3) 2_000L else 10_000L)
         }
     }.catch { emit(ResolveState.Failed(describe(it))) }.flowOn(Dispatchers.IO)
+
+    override suspend fun ready(hashes: List<String>): Set<String> {
+        val out = mutableSetOf<String>()
+        // El límite documentado es de unos 100 hashes por petición.
+        for (chunk in hashes.distinct().chunked(80)) {
+            val r = call { api.cached(chunk.joinToString(",")) }
+            out += cachedHashes((r as? Outcome.Ok)?.value?.data)
+        }
+        return out
+    }
 
     override suspend fun cloud(): Outcome<List<CloudItem>> = call {
         val r = api.list()

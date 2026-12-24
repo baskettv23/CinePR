@@ -41,6 +41,8 @@ data class SourceConfig(
     val hasStreams: Boolean = true,
     val plugin: PluginSpec? = null,
     val extensions: List<CloudstreamExtension> = emptyList(),
+    /** true si el addon ofrece subtítulos. */
+    val hasSubtitles: Boolean = false,
     /** Listas de títulos que ofrece el addon. */
     val catalogs: List<AddonCatalog> = emptyList(),
 ) {
@@ -50,7 +52,7 @@ data class SourceConfig(
     val canPlay: Boolean get() = kind != SourceKind.CLOUDSTREAM && hasStreams
 
     /** Sirve para algo dentro de CinePR: da vídeos o da listas. */
-    val isUseful: Boolean get() = canPlay || catalogs.isNotEmpty()
+    val isUseful: Boolean get() = canPlay || catalogs.isNotEmpty() || hasSubtitles
 }
 
 /** Una lista de un addon, por ejemplo "Trending Movies". */

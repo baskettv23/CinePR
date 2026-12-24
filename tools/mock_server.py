@@ -34,8 +34,9 @@ def tmdb(path, q):
             "tagline": "Alguien tiene que quedarse", "runtime": 118 if kind == "movie" else None,
             "genres": [{"id": 1, "name": "Drama"}, {"id": 2, "name": "Misterio"}], "original_title": "High Tide",
             "belongs_to_collection": {"id": 44, "name": "La marea - Colección"} if kind == "movie" else None,
+            "videos": {"results": [{"key": "abc", "site": "YouTube", "type": "Trailer", "iso_639_1": "es"}]},
             "external_ids": {"imdb_id": "tt0000100"},
-            "credits": {"cast": [{"name": f"Actor {n}", "character": f"Papel {n}", "profile_path": f"/c{n}.jpg"} for n in range(8)]},
+            "credits": {"cast": [{"id": 500 + n, "name": f"Actor {n}", "character": f"Papel {n}", "profile_path": f"/c{n}.jpg"} for n in range(8)]},
             "recommendations": {"results": [item(n, kind) for n in range(6)]},
         })
         if kind == "tv":
@@ -46,6 +47,11 @@ def tmdb(path, q):
     if m := re.fullmatch(r"/find/tt(\d+)", path):
         n = int(m[1]) % 100
         return {"movie_results": [item(n, "movie")], "tv_results": [item(n, "tv")]}
+    if path.endswith("/external_ids"):
+        return {"imdb_id": None}
+    if path.startswith("/person/"):
+        return {"id": 500, "name": "Actor 0", "biography": "Nacida en Mayagüez, empezó en el teatro.", "profile_path": "/c0.jpg",
+                "combined_credits": {"cast": [item(n, "tv" if n % 3 == 0 else "movie") for n in range(9)]}}
     if path == "/search/collection":
         name = q["query"][0]
         return {"results": [{"id": sum(map(ord, name)) % 9000 + 1, "name": name, "poster_path": f"/p{len(name)}.jpg", "backdrop_path": f"/b{len(name)}.jpg"}]}
@@ -88,7 +94,8 @@ def catalog(path):
 
 def streams():
     host = f"http://10.0.2.2:{PORT}"
-    out = [{"name": "Prueba\n1080p", "title": "La.marea.alta.1080p.HLS.Latino\n💾 1.4 GB", "url": f"{host}/video/v.m3u8"}]
+    out = [{"name": "Prueba\n1080p", "title": "La.marea.alta.1080p.ROTO.Latino\n💾 1.5 GB", "url": f"{host}/video/no-existe.m3u8"},
+           {"name": "Prueba\n1080p", "title": "La.marea.alta.1080p.HLS\n💾 1.4 GB", "url": f"{host}/video/v.m3u8"}]
     for q, s, g in [("2160p", 34, "18.2"), ("1080p", 210, "4.1"), ("720p", 88, "1.9"), ("480p", 5, "0.7")]:
         out.append({"name": f"Prueba\n{q}", "title": f"La.marea.alta.{q}.x265.Dual\n👤 {s} 💾 {g} GB ⚙️ Demo", "infoHash": hashlib.sha1(q.encode()).hexdigest(), "fileIdx": 0})
     return {"streams": out}
@@ -103,10 +110,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
         if u.path == "/addon/manifest.json":
             m = {"id": "pr.prueba", "name": "Addon de prueba", "version": "1.0.0", "description": "Resultados inventados para la prueba automática.",
-                 "resources": ["stream", "catalog"], "catalogs": CATALOGS, "types": ["movie", "series"], "idPrefixes": ["tt"]}
+                 "resources": ["stream", "catalog", "subtitles"], "catalogs": CATALOGS, "types": ["movie", "series"], "idPrefixes": ["tt"]}
             return self.reply(json.dumps(m).encode(), "application/json")
         if u.path.startswith("/addon/catalog/"):
             return self.reply(json.dumps(catalog(u.path)).encode(), "application/json")
+        if u.path.startswith("/addon/subtitles/"):
+            return self.reply(json.dumps({"subtitles": [{"id": "1", "lang": "spa", "url": f"http://10.0.2.2:{PORT}/sub.srt"}]}).encode(), "application/json")
+        if u.path == "/sub.srt":
+            text = "\n\n".join(f"{n + 1}\n00:00:{n * 5:02},000 --> 00:00:{n * 5 + 4:02},900\nSubtítulo de prueba {n + 1}" for n in range(11))
+            return self.reply(text.encode(), "text/plain")
         if u.path.startswith("/addon/stream/"):
             return self.reply(json.dumps(streams()).encode(), "application/json")
         if u.path.startswith("/video/"):

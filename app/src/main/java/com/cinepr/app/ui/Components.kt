@@ -34,7 +34,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -70,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.cinepr.core.Lang
 import com.cinepr.core.Title
 import com.cinepr.core.tr
 import java.util.Locale
@@ -245,7 +249,7 @@ fun PosterTicket(title: Title, modifier: Modifier = Modifier, progress: Float? =
             if (title.poster == null) {
                 Text(title.name, style = Type.strong, color = p.muted, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(8.dp))
             }
-            AsyncImage(poster(title.poster), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            PosterImage(title)
             if (progress != null) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.6f)))
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(4.dp).background(p.accent))
@@ -264,6 +268,27 @@ fun PosterTicket(title: Title, modifier: Modifier = Modifier, progress: Float? =
             }
         }
     }
+}
+
+/**
+ * Póster de BetterPosters (con género y nota) si está activado y existe; si no, el de TMDb.
+ * BetterPosters solo entiende IDs de IMDb, así que antes hay que averiguarlo.
+ */
+@Composable
+private fun PosterImage(title: Title) {
+    val metadata = LocalContainer.current.metadata
+    val plain = poster(title.poster)
+    val rich = LocalSettings.current.richPosters && title.id != 0
+    var failed by remember(title.key) { mutableStateOf(false) }
+    val url by produceState(if (rich) null else plain, title.key, rich, plain) {
+        value = if (!rich) plain else metadata.imdbId(title.type, title.id)?.let { richPoster(title, it) } ?: plain
+    }
+    AsyncImage(if (failed) plain else url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { failed = true })
+}
+
+private fun richPoster(title: Title, imdbId: String): String {
+    val language = if (Lang.isEnglish) "en" else Lang.tag
+    return "https://btttr.cc/poster/${title.type.addonType}/$imdbId/auto~gr.png?lang=$language"
 }
 
 @Composable

@@ -147,7 +147,7 @@ fun VaultScreen(go: (String) -> Unit, back: () -> Unit) {
             text.startsWith("magnet:?") && service != null -> resolver.start(service, text)
             text.startsWith("magnet:?") -> linkError = tr("Para abrir un magnet, conecta antes un servicio debrid.", "To open a magnet, connect a debrid service first.")
             text.startsWith("http://") || text.startsWith("https://") ->
-                launchPlayer(context, container, p, text, text.substringBefore('?').substringAfterLast('/').ifBlank { "CinePR" })
+                launchPlayer(context, p, text, text.substringBefore('?').substringAfterLast('/').ifBlank { "CinePR" })
             else -> linkError = tr("Pega un magnet (magnet:?…) o un enlace de vídeo (https://…).", "Paste a magnet (magnet:?…) or a video link (https://…).")
         }
     }
@@ -214,7 +214,7 @@ fun VaultScreen(go: (String) -> Unit, back: () -> Unit) {
                                 files.isEmpty() -> Text(tr("No hay vídeos en este torrent.", "This torrent has no videos."), style = Type.small, color = p.muted)
                                 else -> files.forEach { f ->
                                     CineButton(f.name, Modifier.fillMaxWidth(), Icons.Filled.PlayArrow, ButtonStyle.QUIET) {
-                                        vm.play(item, f) { url -> launchPlayer(context, container, p, url, f.name) }
+                                        vm.play(item, f) { url -> launchPlayer(context, p, url, f.name) }
                                     }
                                 }
                             }
@@ -225,7 +225,7 @@ fun VaultScreen(go: (String) -> Unit, back: () -> Unit) {
         }
     }
 
-    ResolveDialog(resolving, resolver::close) { launchPlayer(context, container, p, it, "CinePR") }
+    ResolveDialog(resolving, resolver::close) { launchPlayer(context, p, it, "CinePR") }
 
     deleting?.let { item ->
         AlertDialog(

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
@@ -44,9 +45,13 @@ import androidx.media3.ui.PlayerView
 import com.cinepr.core.Lang
 import com.cinepr.core.Library
 import com.cinepr.core.tr
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -61,36 +66,49 @@ class PlayerActivity : ComponentActivity() {
     private var accent = Color.WHITE
     private var retries = 0
     private var aspect = 0
+    private lateinit var item: PlayItem
+    private lateinit var http: DefaultHttpDataSource.Factory
+    private lateinit var titleView: TextView
+    private lateinit var nextButton: TextView
+    private lateinit var nextCard: TextView
+    private var session: PlaySession? = null
+    private var switching: Job? = null
+    private var preparing: Deferred<PlayItem?>? = null
+    private var nextCancelled = false
+    private var subtitlesDecided = false
+    private var lastPosition = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val url = intent.getStringExtra(URL) ?: return finish()
-        // Si Android recreó solo esta actividad, el idioma elegido no estaría cargado.
+        val saved = savedInstanceState ?: intent.extras
+        item = readItem(saved) ?: return finish()
+        // Si Android recreó solo esta actividad, el idioma elegido no estaría cargado y la sesión se habrá perdido.
         intent.getStringExtra(LANGUAGE)?.let { Lang.tag = it }
-        playKey = intent.getStringExtra(KEY)
+        session = PlayerBridge.session?.takeIf { it.current.url == item.url }
         accent = intent.getIntExtra(ACCENT, Color.WHITE)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
-        buildUi(intent.getStringExtra(TITLE).orEmpty())
+        buildUi()
         buildPlayer()
-        play(url, savedInstanceState?.getLong(POSITION))
+        play(item, savedInstanceState?.getLong(POSITION))
         lifecycleScope.launch {
+            var seconds = 0
             while (isActive) {
-                delay(10_000)
-                if (player.isPlaying) saveProgress()
+                delay(1_000)
+                if (player.isPlaying) {
+                    lastPosition = player.currentPosition
+                    if (++seconds % 10 == 0) saveProgress()
+                }
+                watchForNext()
             }
         }
     }
 
     private fun buildPlayer() {
-        @Suppress("DEPRECATION", "UNCHECKED_CAST")
-        val headers = (intent.getSerializableExtra(HEADERS) as? HashMap<String, String>).orEmpty()
-        val http = DefaultHttpDataSource.Factory()
-            .setUserAgent(headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: "CinePR")
+        http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-            .setDefaultRequestProperties(headers)
         player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setSeekBackIncrementMs(10_000)
@@ -113,22 +131,129 @@ class PlayerActivity : ComponentActivity() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     saveProgress()
-                    finish()
+                    if (session?.nextLabel != null && !nextCancelled) playNext() else finish()
                 }
             }
+
+            override fun onTracksChanged(tracks: Tracks) = decideSubtitles(tracks)
         })
         view.player = player
     }
 
-    private fun play(url: String, restored: Long?) {
-        val path = url.substringBefore('?').lowercase(Locale.ROOT)
-        val item = MediaItem.Builder().setUri(url)
+    private fun play(next: PlayItem, position: Long?) {
+        item = next
+        playKey = next.playKey
+        nextCancelled = false
+        subtitlesDecided = false
+        preparing = null
+        nextCard.visibility = View.GONE
+        titleView.text = next.label
+        http.setUserAgent(next.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: "CinePR")
+            .setDefaultRequestProperties(next.headers)
+        val path = next.url.substringBefore('?').lowercase(Locale.ROOT)
+        val media = MediaItem.Builder().setUri(next.url)
             .apply { if (path.endsWith(".m3u8") || path.endsWith(".m3u")) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .setSubtitleConfigurations(
+                next.subtitles.map {
+                    MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(File(it.path)))
+                        .setMimeType(MimeTypes.APPLICATION_SUBRIP).setLanguage(it.language).setLabel(it.label).build()
+                },
+            )
             .build()
-        val start = restored ?: playKey?.let { Library.get(this).resumePosition(it) } ?: 0L
-        player.setMediaItem(item, start)
+        // Cada vídeo decide sus pistas: lo elegido a mano en el anterior no sirve para este.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverrides()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
+        val start = position ?: playKey?.let { Library.get(this).resumePosition(it) } ?: 0L
+        lastPosition = start
+        player.setMediaItem(media, start)
         player.prepare()
         player.playWhenReady = true
+    }
+
+    /** Subtítulos solo si el audio que suena no está en el idioma de la app. Se decide una vez por vídeo. */
+    private fun decideSubtitles(tracks: Tracks) {
+        if (subtitlesDecided || tracks.isEmpty) return
+        subtitlesDecided = true
+        val language = Lang.tag.substringBefore('-')
+        var audio: String? = null
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            for (i in 0 until group.length) if (group.isTrackSelected(i)) audio = group.getTrackFormat(i).language
+        }
+        val own = if (audio == null || audio == "und") item.ownLanguage else audio.startsWith(language)
+        if (own || !item.autoSubtitles) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+        }
+    }
+
+    // ---------- Siguiente episodio y otro enlace ----------
+
+    /** Cerca del final busca el siguiente episodio y, en los últimos segundos, lo anuncia. */
+    private fun watchForNext() {
+        val label = session?.nextLabel
+        nextButton.visibility = if (label != null) View.VISIBLE else View.GONE
+        if (label == null || nextCancelled || switching?.isActive == true || player.duration <= 0) return
+        val left = player.duration - player.currentPosition
+        if (left < PREPARE_MS && preparing == null) prepareNext()
+        if (left < ANNOUNCE_MS && player.isPlaying) {
+            nextCard.text = tr("Sigue $label en ${left / 1000} s", "$label starts in ${left / 1000} s") + "\n" + tr("OK para verlo ya. Atrás para cancelar", "OK to play now. Back to cancel")
+            if (nextCard.visibility != View.VISIBLE) {
+                nextCard.visibility = View.VISIBLE
+                nextCard.requestFocus()
+            }
+        } else if (left >= ANNOUNCE_MS) {
+            nextCard.visibility = View.GONE
+        }
+    }
+
+    private fun prepareNext(): Deferred<PlayItem?> {
+        val job = lifecycleScope.async { session?.prepareNext() }
+        preparing = job
+        return job
+    }
+
+    private fun playNext() {
+        if (switching?.isActive == true) return
+        nextCard.visibility = View.GONE
+        saveProgress()
+        player.pause()
+        show(tr("Buscando el siguiente episodio", "Finding the next episode"), retry = false)
+        switching = lifecycleScope.launch {
+            val next = (preparing ?: prepareNext()).await()
+            if (next == null) {
+                Toast.makeText(this@PlayerActivity, tr("El siguiente episodio no está listo en ninguna fuente", "The next episode isn't ready in any source"), Toast.LENGTH_LONG).show()
+                finish()
+            } else {
+                message.visibility = View.GONE
+                session?.started(next)
+                play(next, null)
+            }
+        }
+    }
+
+    /** Sigue por donde iba con otro resultado de la misma película o episodio. */
+    private fun switchLink(reason: String) {
+        val s = session
+        if (s == null || switching?.isActive == true) return show(reason, retry = true)
+        show(tr("Ese enlace falló. Probando otro", "That link failed. Trying another"), retry = false)
+        switching = lifecycleScope.launch {
+            val other = s.alternative()
+            if (other == null) {
+                show(reason, retry = true)
+            } else {
+                message.visibility = View.GONE
+                play(other, lastPosition.takeIf { it > 0 })
+            }
+        }
+    }
+
+    private fun show(text: String, retry: Boolean) {
+        message.text = if (retry) "$text\n\n" + tr("Pulsa para reintentar", "Press to retry") else text
+        message.isClickable = retry
+        message.visibility = View.VISIBLE
+        if (retry) message.requestFocus()
     }
 
     private fun onError(error: PlaybackException) {
@@ -147,14 +272,12 @@ class PlayerActivity : ComponentActivity() {
             in 4000..4999 -> tr("Este equipo no puede decodificar el vídeo. Prueba otra calidad", "This device can't decode the video. Try another quality")
             else -> error.errorCodeName
         }
-        message.text = "$reason\n\n" + tr("Pulsa para reintentar", "Press to retry")
-        message.visibility = View.VISIBLE
-        message.requestFocus()
+        switchLink(reason)
     }
 
     // ---------- Interfaz ----------
 
-    private fun buildUi(title: String) {
+    private fun buildUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         view = PlayerView(this).apply {
             controllerShowTimeoutMs = 4_000
@@ -169,10 +292,10 @@ class PlayerActivity : ComponentActivity() {
             setPadding(dp(24), dp(16), dp(24), dp(24))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xE6000000.toInt(), 0))
         }
-        bar.addView(
-            label(title, 18f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
-            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
-        )
+        titleView = label("", 18f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        bar.addView(titleView, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        nextButton = button(tr("Siguiente", "Next")) { playNext() }.apply { visibility = View.GONE }
+        bar.addView(nextButton)
         bar.addView(button("Audio") { chooseTrack(C.TRACK_TYPE_AUDIO) })
         bar.addView(button(tr("Subtítulos", "Subtitles")) { chooseTrack(C.TRACK_TYPE_TEXT) })
         bar.addView(button(tr("Velocidad", "Speed")) { chooseSpeed() })
@@ -192,6 +315,17 @@ class PlayerActivity : ComponentActivity() {
                 player.play()
             }
         }
+        nextCard = label("", 17f).apply {
+            setPadding(dp(22), dp(16), dp(22), dp(16))
+            background = focusable(0xF0181818.toInt())
+            isFocusable = true
+            visibility = View.GONE
+            setOnClickListener { playNext() }
+        }
+        root.addView(
+            nextCard,
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(dp(24), dp(24), dp(32), dp(96)) },
+        )
         root.addView(message, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
         view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { bar.visibility = it })
@@ -298,6 +432,14 @@ class PlayerActivity : ComponentActivity() {
 
     /** PlayerView gestiona flechas, OK y teclas multimedia; con los controles ocultos, OK los muestra. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && nextCard.visibility == View.VISIBLE) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                nextCancelled = true
+                nextCard.visibility = View.GONE
+                view.requestFocus()
+            }
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_DOWN) {
             nextAspect()
             return true
@@ -314,7 +456,10 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        if (::player.isInitialized) outState.putLong(POSITION, player.currentPosition)
+        if (::player.isInitialized) {
+            writeItem(outState, item)
+            outState.putLong(POSITION, player.currentPosition)
+        }
     }
 
     override fun onStop() {
@@ -331,21 +476,41 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val URL = "url"
-        private const val TITLE = "title"
-        private const val KEY = "key"
+        private const val ITEM = "item"
         private const val HEADERS = "headers"
+        private const val SUBTITLES = "subtitles"
         private const val ACCENT = "accent"
         private const val LANGUAGE = "language"
         private const val POSITION = "position"
 
-        fun intent(context: Context, url: String, title: String, playKey: String?, headers: Map<String, String>, accent: Int): Intent =
+        /** Se empieza a buscar el siguiente dos minutos y medio antes del final. */
+        private const val PREPARE_MS = 150_000L
+        private const val ANNOUNCE_MS = 25_000L
+
+        fun intent(context: Context, item: PlayItem, accent: Int): Intent =
             Intent(context, PlayerActivity::class.java)
-                .putExtra(URL, url)
-                .putExtra(TITLE, title)
-                .putExtra(KEY, playKey)
-                .putExtra(HEADERS, HashMap(headers))
+                .putExtras(Bundle().also { writeItem(it, item) })
                 .putExtra(ACCENT, accent)
                 .putExtra(LANGUAGE, Lang.tag)
+
+        private fun writeItem(b: Bundle, i: PlayItem) {
+            b.putStringArray(ITEM, arrayOf(i.url, i.label, i.playKey, i.ownLanguage.toString(), i.autoSubtitles.toString()))
+            b.putSerializable(HEADERS, HashMap(i.headers))
+            b.putSerializable(SUBTITLES, ArrayList(i.subtitles))
+        }
+
+        @Suppress("DEPRECATION", "UNCHECKED_CAST")
+        private fun readItem(b: Bundle?): PlayItem? {
+            val a = b?.getStringArray(ITEM) ?: return null
+            return PlayItem(
+                url = a[0],
+                label = a[1],
+                playKey = a[2],
+                headers = (b.getSerializable(HEADERS) as? HashMap<String, String>).orEmpty(),
+                subtitles = (b.getSerializable(SUBTITLES) as? ArrayList<PlayerSubtitle>).orEmpty(),
+                ownLanguage = a[3] == "true",
+                autoSubtitles = a[4] == "true",
+            )
+        }
     }
 }

@@ -245,10 +245,12 @@ class RealDebrid(private val secure: SecureStore, private val client: OkHttpClie
 
     // ---------- Torrents ----------
 
-    override fun resolve(magnet: String, hint: FileHint): Flow<ResolveState> = flow {
+    override fun resolve(magnet: String, hint: FileHint, onlyReady: Boolean): Flow<ResolveState> = flow {
         emit(ResolveState.Working(tr("Enviando a Real-Debrid", "Sending to Real-Debrid")))
-        var torrent = existing(magnet, hint) ?: api.info(api.addMagnet(magnet).id)
+        var addedId: String? = null
+        var torrent = existing(magnet, hint) ?: api.addMagnet(magnet).id.let { addedId = it; api.info(it) }
         var wait = 1_000L
+        var polls = 0
         while (true) {
             when (torrent.status) {
                 "waiting_files_selection" -> {
@@ -269,8 +271,13 @@ class RealDebrid(private val secure: SecureStore, private val client: OkHttpClie
                 "queued" -> emit(ResolveState.Working(tr("En cola en Real-Debrid", "Queued at Real-Debrid")))
                 else -> emit(ResolveState.Working(tr("Descargando en Real-Debrid", "Downloading at Real-Debrid"), (torrent.progress / 100).toFloat()))
             }
+            // Lo que Real-Debrid ya tiene aparece terminado en dos o tres consultas.
+            if (onlyReady && ++polls > 4) {
+                addedId?.let { api.delete(it) }
+                throw UserFacingException(tr("Todavía no está listo en Real-Debrid", "Not ready yet at Real-Debrid"))
+            }
             delay(wait)
-            wait = (wait + 1_000).coerceAtMost(5_000)
+            if (!onlyReady) wait = (wait + 1_000).coerceAtMost(5_000)
             torrent = api.info(torrent.id)
         }
     }.catch { emit(ResolveState.Failed(describe(it))) }.flowOn(Dispatchers.IO)

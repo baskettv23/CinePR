@@ -38,6 +38,14 @@ class DebridTest {
     }
 
     @Test
+    fun leeLosListosDeTorBoxEnSusDosFormatos() {
+        fun parse(s: String) = cachedHashes(Network.json.parseToJsonElement(s))
+        assertEquals(setOf("aa", "bb"), parse("""[{"hash":"AA","name":"x"},{"hash":"bb"},{"name":"sin hash"}]"""))
+        assertEquals(setOf("aa"), parse("""{"AA":{"name":"x"}}"""))
+        assertEquals(emptySet<String>(), parse("null"))
+    }
+
+    @Test
     fun hashDelMagnet() {
         assertEquals("abcdef0123456789abcdef0123456789abcdef01", Magnet.hash("magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01&dn=x"))
     }

@@ -1,6 +1,7 @@
 package com.cinepr.app
 
 import android.app.Application
+import com.cinepr.app.playback.PlaybackHelper
 import com.cinepr.core.AppSettings
 import com.cinepr.core.Lang
 import com.cinepr.core.Library
@@ -11,7 +12,11 @@ import com.cinepr.debrid.DebridManager
 import com.cinepr.metadata.BuildKeys
 import com.cinepr.metadata.MetadataRepository
 import com.cinepr.sources.SourceRepository
+import com.cinepr.sources.SubtitleRepository
 import com.cinepr.updater.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +56,12 @@ class AppContainer(app: Application) {
     )
     val debrid = DebridManager(secure, http)
     val sources = SourceRepository(secure, http)
+    val subtitles = SubtitleRepository(http, sources, app.cacheDir)
     val library = Library.get(app)
+    val playback = PlaybackHelper(this)
+
+    /** Trabajo que debe sobrevivir a una pantalla, como preparar el siguiente episodio. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val updater = Updater(app, http, BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME)
 
     private val refreshState = MutableStateFlow(0)

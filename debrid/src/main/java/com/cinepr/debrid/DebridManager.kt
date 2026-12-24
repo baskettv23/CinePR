@@ -10,6 +10,9 @@ class DebridManager(secure: SecureStore, client: OkHttpClient) {
 
     fun configured(): List<DebridService> = all.filter { it.isConfigured() }
 
+    /** Los conectados, con el preferido delante. */
+    fun ordered(preferredId: String): List<DebridService> = configured().sortedBy { if (it.id == preferredId) 0 else 1 }
+
     /** El servicio preferido si está conectado; si no, el que lo esté. */
     fun active(preferredId: String): DebridService? =
         configured().let { list -> list.firstOrNull { it.id == preferredId } ?: list.firstOrNull() }

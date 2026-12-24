@@ -86,7 +86,8 @@ internal object AddonProtocol {
     /** "resources" mezcla textos ("stream") y objetos ({"name":"stream","types":[…],"idPrefixes":[…]}). */
     fun fromManifest(url: String, m: JsonObject): SourceConfig {
         val resources = (m["resources"] as? JsonArray).orEmpty()
-        val stream = resources.firstOrNull { (it as? JsonPrimitive)?.contentOrNull == "stream" || (it as? JsonObject)?.str("name") == "stream" }
+        fun resource(name: String) = resources.firstOrNull { (it as? JsonPrimitive)?.contentOrNull == name || (it as? JsonObject)?.str("name") == name }
+        val stream = resource("stream")
         val own = stream as? JsonObject
         return SourceConfig(
             url = url,
@@ -97,6 +98,7 @@ internal object AddonProtocol {
             types = (own?.strings("types") ?: m.strings("types")).orEmpty(),
             idPrefixes = (own?.strings("idPrefixes") ?: m.strings("idPrefixes")).orEmpty(),
             hasStreams = stream != null,
+            hasSubtitles = resource("subtitles") != null,
             catalogs = catalogs(m),
         )
     }

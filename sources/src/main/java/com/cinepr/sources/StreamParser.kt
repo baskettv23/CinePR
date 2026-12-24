@@ -74,19 +74,21 @@ object StreamRanker {
         onlyQuality: Int? = null,
         /** Idioma de la app ("es-MX", "es-ES"…); en "Recomendado" sus resultados van primero. */
         language: String = "",
+        /** Hashes que el servicio debrid ya tiene listos. */
+        ready: Set<String> = emptySet(),
     ): List<StreamItem> {
         val maxBytes = if (maxSizeGb > 0) maxSizeGb * (1L shl 30) else Long.MAX_VALUE
         return items
             .asSequence()
             .filter { (it.sizeBytes ?: 0) <= maxBytes }
             .filter { onlyQuality == null || it.quality == onlyQuality }
-            .sortedWith(comparator(sort, preferredQuality, language))
+            .sortedWith(comparator(sort, preferredQuality, language, ready))
             .distinctBy { it.key }
             .toList()
     }
 
-    private fun comparator(sort: StreamSort, preferred: Int, language: String): Comparator<StreamItem> {
-        val best = compareByDescending<StreamItem> { score(it, preferred) + languageBonus(it, language) }
+    private fun comparator(sort: StreamSort, preferred: Int, language: String, ready: Set<String>): Comparator<StreamItem> {
+        val best = compareByDescending<StreamItem> { score(it, preferred) + languageBonus(it, language) + if (it.isDirect || it.infoHash in ready) READY else 0 }
             .thenByDescending { it.seeds ?: 0 }
             .thenBy { it.sourcePriority }
         return when (sort) {
@@ -97,6 +99,9 @@ object StreamRanker {
             StreamSort.SOURCE -> compareBy<StreamItem> { it.sourcePriority }.then(best)
         }
     }
+
+    /** Lo que se puede ver ya vale más que una diferencia de calidad, pero menos que el idioma. */
+    private const val READY = 700
 
     /** El idioma pesa más que la calidad: antes 720p en latino que 4K en inglés. */
     internal fun languageBonus(item: StreamItem, language: String): Int = when (language) {

@@ -91,8 +91,28 @@ if any("Añadir fuente" in t for t, _, _ in nodes()):
     back()
 tap("Volver"); tap("Buscar fuentes"); find("resultados"); time.sleep(1); shot("07-resultados")
 tap("x265"); shot("08-torrent-sin-debrid"); back()
-tap("HLS"); time.sleep(9); shot("09-reproductor"); back()
-if PKG + "/com.cinepr.player" in adb("shell", "dumpsys", "activity", "top"):
+# El primero está roto: el reproductor debe pasar solo al siguiente enlace, con subtítulos en español.
+tap("ROTO"); time.sleep(16); shot("09-reproductor-tras-fallo")
+
+
+def in_player():
+    return "PlayerActivity" in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200]
+
+
+assert in_player(), "El reproductor se cerró tras el enlace roto"
+while in_player():
+    back()
+back()
+adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5)
+tap("Actor 0"); find("títulos"); time.sleep(2); shot("32-actor"); back(); back()
+# Serie: al acabar el primer episodio debe empezar solo el segundo.
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
+key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(2); tap("La marea alta"); find("Temporada 1"); time.sleep(1)
+adb("shell", "input", "swipe", "500", "1800", "500", "900", "400"); time.sleep(1.5)
+tap("1. Capítulo 1"); find("resultados"); tap("HLS"); time.sleep(47); shot("33-anuncio-siguiente"); time.sleep(28); shot("34-segundo-episodio")
+assert in_player(), "No siguió con el segundo episodio"
+key("KEYCODE_DPAD_CENTER"); find("E2", 15); shot("35-titulo-e2")
+while in_player():
     back()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
@@ -129,7 +149,7 @@ tap("Matiné"); time.sleep(2); shot("16-tv-matine")
 tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
 adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(3)
 find("Debrid"); shot("18-debrid")
-tap("Idioma y calidad"); shot("19-idioma"); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
+tap("Reproducción"); shot("19-idioma"); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
 
 log = adb("logcat", "-d")
 open(f"{OUT}/logcat.txt", "w").write(log[-400000:])

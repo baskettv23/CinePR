@@ -81,7 +81,7 @@ private enum class Section(val id: String) {
             LOOK -> tr("Aspecto", "Look")
             DEBRID -> "Debrid"
             SOURCES -> tr("Fuentes", "Sources")
-            PLAYBACK -> tr("Idioma y calidad", "Language and quality")
+            PLAYBACK -> tr("Reproducción", "Playback")
             KEYS -> tr("Claves", "Keys")
             CACHE -> tr("Caché", "Cache")
             ABOUT -> tr("Acerca de", "About")
@@ -152,6 +152,11 @@ private fun Look() {
             tr("Giro de la rueda, profundidad y transiciones. Apágalas si la TV va lenta.", "Wheel spin, depth and transitions. Turn them off if your TV feels slow."),
             settings.animations,
         ) { on -> update { it.copy(animations = on) } }
+        Toggle(
+            tr("Pósters con género y nota", "Posters with genre and rating"),
+            tr("Los de BetterPosters. Si tardan en cargar, apágalos y verás los de TMDb.", "From BetterPosters. If they load slowly, turn this off to use TMDb's."),
+            settings.richPosters,
+        ) { on -> update { it.copy(richPosters = on) } }
     }
 }
 
@@ -312,6 +317,20 @@ private fun Playback() {
         tr("Idioma", "Language"), tr("Cambia la app, las fichas y las pistas de audio preferidas.", "Changes the app, title details and preferred audio tracks."),
         listOf("es-MX" to "Español latino", "es-ES" to "Español de España", "en-US" to "English"), s.language,
     ) { v -> update { it.copy(language = v) } }
+    Panel {
+        Toggle(
+            tr("Siguiente episodio automático", "Play the next episode"),
+            tr("Al terminar uno, busca el siguiente y lo pone.", "When one ends, it finds and plays the next."), s.autoNext,
+        ) { on -> update { it.copy(autoNext = on) } }
+        Toggle(
+            tr("Cambiar de enlace si falla", "Switch links on failure"),
+            tr("Prueba otros resultados hasta dar con uno que funcione.", "Tries other results until one works."), s.autoFallback,
+        ) { on -> update { it.copy(autoFallback = on) } }
+        Toggle(
+            tr("Subtítulos automáticos", "Automatic subtitles"),
+            tr("En tu idioma, cuando el audio esté en otro. Vienen de OpenSubtitles y de tus addons.", "In your language, when the audio isn't. From OpenSubtitles and your addons."), s.autoSubtitles,
+        ) { on -> update { it.copy(autoSubtitles = on) } }
+    }
     Options(
         tr("Calidad preferida", "Preferred quality"), tr("Los resultados más cercanos a ella salen primero.", "Results closest to it come first."),
         listOf(0 to tr("La más alta", "Highest"), 2160 to "4K", 1080 to "1080p", 720 to "720p", 480 to "480p"), s.quality,
