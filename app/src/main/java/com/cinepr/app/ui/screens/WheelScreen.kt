@@ -151,7 +151,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
         Stop(
             Routes.LIBRARY, tr("Mi lista", "My list"),
             tr("${library.saved.size} guardadas, ${library.watching.size} a medias", "${library.saved.size} saved, ${library.watching.size} in progress"),
-            library.watching.firstOrNull()?.title?.backdrop ?: library.saved.firstOrNull()?.backdrop,
+            library.watching.firstOrNull()?.title?.backdrop ?: library.saved.firstOrNull()?.backdrop ?: shows.getOrNull(3),
         ),
         Stop(
             Routes.SOURCES, tr("Fuentes", "Sources"),
@@ -160,14 +160,14 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
                 1 -> tr("1 activa", "1 active")
                 else -> tr("$active activas", "$active active")
             },
-            null,
+            movies.getOrNull(3),
         ),
         Stop(
             Routes.VAULT, tr("Bóveda", "Vault"),
             if (services.isEmpty()) tr("Conecta tu debrid", "Connect your debrid") else services.joinToString(tr(" y ", " and ")) { it.name },
-            null,
+            shows.getOrNull(2),
         ),
-        Stop(Routes.SETTINGS, tr("Ajustes", "Settings"), tr("Tema ${p.name}", "${p.name} theme"), null),
+        Stop(Routes.SETTINGS, tr("Ajustes", "Settings"), tr("Tema ${p.name}", "${p.name} theme"), movies.getOrNull(4)),
     )
 
     Column(Modifier.fillMaxSize()) {
