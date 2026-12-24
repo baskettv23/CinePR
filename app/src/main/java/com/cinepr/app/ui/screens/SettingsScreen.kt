@@ -174,6 +174,11 @@ private fun Look() {
             settings.animations,
         ) { on -> update { it.copy(animations = on) } }
         Toggle(
+            tr("Fondo con pósters", "Poster background"),
+            tr("Imágenes de tendencias que cambian cada 8 segundos.", "Trending artwork that changes every 8 seconds."),
+            settings.posterBackground,
+        ) { on -> update { it.copy(posterBackground = on) } }
+        Toggle(
             tr("Pósters con género y nota", "Posters with genre and rating"),
             tr("Los de BetterPosters. Si tardan en cargar, apágalos y verás los de TMDb.", "From BetterPosters. If they load slowly, turn this off to use TMDb's."),
             settings.richPosters,

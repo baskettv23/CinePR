@@ -33,6 +33,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.cinepr.app.AppContainer
@@ -131,7 +132,16 @@ fun AppRoot() {
         IconButtonBox(Icons.Filled.Refresh, tr("Actualizar", "Update")) { showUpdates = true }
     }
 
-    Box(Modifier.fillMaxSize().background(p.room).safeDrawingPadding()) {
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val veil = when {
+        !settings.posterBackground || route == null -> 1f
+        route == Routes.WHEEL -> 0.5f
+        // Las fichas ya tienen su propia imagen, y el QR necesita un fondo liso.
+        route.startsWith("detail/") || route.startsWith("saga/") || route == Routes.RECEIVE -> 1f
+        else -> 0.86f
+    }
+    Box(Modifier.fillMaxSize().background(p.room)) { PosterBackdrop(veil) }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         NavHost(
             nav,
             startDestination = Routes.WHEEL,

@@ -1,5 +1,12 @@
 package com.cinepr.app.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import com.cinepr.app.ui.isWide
+import com.cinepr.app.ui.IconButtonBox
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -180,6 +187,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     )
     val stops = if (kids) all.filter { Routes.allowedForKids(it.route) } else all
 
+    val wide = isWide()
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -191,17 +199,27 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
                 Text("PR", style = Type.title, color = p.accent)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!hasKey && !kids) CineButton(tr("Traer del móvil", "From phone"), style = ButtonStyle.QUIET) { go(Routes.RECEIVE) }
+                if (wide && !hasKey && !kids) CineButton(tr("Traer del móvil", "From phone"), style = ButtonStyle.QUIET) { go(Routes.RECEIVE) }
                 val label = tr("Perfil: ${profiles.current.name}", "Profile: ${profiles.current.name}")
                 Box(
                     Modifier.press(CircleShape) { go(Routes.PROFILES) }.semantics { contentDescription = label }.padding(4.dp),
                 ) { ProfileBadge(profiles.current, 36) }
                 if (!kids) CineButton(tr("Actualizar", "Update"), icon = Icons.Filled.Refresh, style = ButtonStyle.QUIET, onClick = onUpdate)
+                val context = LocalContext.current
+                val exit = { context.findActivity()?.finishAndRemoveTask() ?: Unit }
+                if (wide) CineButton(tr("Salir", "Exit"), icon = Icons.AutoMirrored.Filled.ExitToApp, style = ButtonStyle.QUIET, onClick = exit)
+                else IconButtonBox(Icons.AutoMirrored.Filled.ExitToApp, tr("Salir", "Exit"), onClick = exit)
             }
         }
         // Al cambiar el número de boletos la rueda empieza de nuevo por el primero.
         key(stops.size) { Wheel(stops, Modifier.fillMaxWidth().weight(1f)) { go(it.route) } }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

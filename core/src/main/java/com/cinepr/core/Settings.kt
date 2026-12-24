@@ -36,6 +36,8 @@ data class AppSettings(
     val richPosters: Boolean = true,
     /** Notificación cuando se estrena algo de Mi lista. */
     val releaseAlerts: Boolean = false,
+    /** Fondo de la app con imágenes que van cambiando. */
+    val posterBackground: Boolean = true,
 )
 
 class SettingsStore(private val context: Context) {
@@ -60,6 +62,7 @@ class SettingsStore(private val context: Context) {
             p[AUTO_SUBS] = s.autoSubtitles
             p[RICH_POSTERS] = s.richPosters
             p[RELEASE_ALERTS] = s.releaseAlerts
+            p[POSTER_BACKGROUND] = s.posterBackground
         }
     }
 
@@ -80,6 +83,7 @@ class SettingsStore(private val context: Context) {
             autoSubtitles = p[AUTO_SUBS] ?: d.autoSubtitles,
             richPosters = p[RICH_POSTERS] ?: d.richPosters,
             releaseAlerts = p[RELEASE_ALERTS] ?: d.releaseAlerts,
+            posterBackground = p[POSTER_BACKGROUND] ?: d.posterBackground,
         )
     }
 
@@ -96,6 +100,7 @@ class SettingsStore(private val context: Context) {
         val AUTO_NEXT = booleanPreferencesKey("auto_next")
         val AUTO_FALLBACK = booleanPreferencesKey("auto_fallback")
         val AUTO_SUBS = booleanPreferencesKey("auto_subtitles")
+        val POSTER_BACKGROUND = booleanPreferencesKey("poster_background")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val RICH_POSTERS = booleanPreferencesKey("rich_posters")
     }

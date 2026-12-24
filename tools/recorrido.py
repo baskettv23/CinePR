@@ -159,6 +159,7 @@ find("Actualizar")
 # Con teclas, como el mando de una TV, y a tamaño de TV.
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4)
+shot("47-tv-fondo"); time.sleep(9); shot("48-tv-fondo-cambia")
 key("KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
 key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("12-tv-series")
@@ -189,6 +190,11 @@ tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
 adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(3)
 find("Debrid"); shot("18-debrid")
 tap("Reproducción"); shot("19-idioma"); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
+while not any(t == "Exit" for t, _, _ in nodes()):
+    back()
+    assert PKG in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200], "No encontró el botón de salir"
+tap("Exit")
+assert PKG not in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200], "El botón de salir no cierra la app"
 
 log = adb("logcat", "-d")
 open(f"{OUT}/logcat.txt", "w").write(log[-400000:])

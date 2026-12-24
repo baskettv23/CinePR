@@ -51,6 +51,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 ## Uso
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
+- **Fondo**: imágenes de tendencias que cambian cada 8 segundos. Se apaga en Ajustes, «Aspecto». **Salir** cierra la app.
 - **Películas y Series**: tendencias, populares, mejor valoradas y estrenos, con filtro por género.
 - **Sagas**: más de 150 sagas con todas sus películas por orden de estreno, y buscador para cualquier otra. La lista de películas la mantiene TMDb, así que las nuevas entregas aparecen solas. Desde la ficha de una película se salta a su saga. Cuenta las que ya viste y te dice cuál toca.
 - **¿Qué veo?**: una ruleta de pósters que elige por ti entre películas, series, un género o Mi lista, sin repetir lo ya visto.
