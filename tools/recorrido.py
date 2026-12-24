@@ -100,7 +100,7 @@ key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(4); shot("2
 tap("Ver todo"); time.sleep(4); shot("23-lista-completa")
 adb("shell", "input", "swipe", "500", "1900", "500", "300", "250"); time.sleep(3)
 adb("shell", "input", "swipe", "500", "1900", "500", "300", "250"); time.sleep(3); shot("24-lista-mas"); back(); find("Estrenos: películas")
-tap("Bruma"); find("Buscar fuentes"); time.sleep(2); shot("25-ficha-desde-lista"); back(); back()
+tap("Doce faros"); find("Buscar fuentes"); time.sleep(2); shot("25-ficha-desde-lista"); back(); back()
 find("LISTAS")
 tap("Actualizar"); time.sleep(6); shot("10-actualizar"); tap("Cerrar")
 
