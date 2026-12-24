@@ -121,11 +121,13 @@ fun Modifier.press(shape: Shape, enabled: Boolean = true, focusScale: Float = 1.
         else -> 1f
     }
     val scale by animateFloatAsState(target, spring(dampingRatio = 1f, stiffness = 500f), label = "press")
+    // El toque y el foco van antes del crecimiento: la lista mide siempre el tamaño fijo del
+    // elemento y no se mueve unos píxeles al enfocarlo.
     this
+        .clickable(source, null, enabled, label, Role.Button, onClick)
         .graphicsLayer { scaleX = scale; scaleY = scale }
         .border(3.dp, if (focused) LocalPalette.current.text else Color.Transparent, shape)
         .clip(shape)
-        .clickable(source, null, enabled, label, Role.Button, onClick)
 }
 
 val ButtonShape = RoundedCornerShape(8.dp)
