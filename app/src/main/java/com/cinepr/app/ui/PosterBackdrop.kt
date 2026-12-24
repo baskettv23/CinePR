@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -92,6 +94,12 @@ fun PosterBackdrop(veil: Float) {
         Crossfade(shown, animationSpec = tween(if (animate) 1_400 else 0), label = "fondo") { url ->
             AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(room.copy(alpha = cover)) })
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                drawRect(room.copy(alpha = cover))
+                // Arriba, más oscuro: ahí van el nombre y los botones.
+                drawRect(Brush.verticalGradient(0f to room.copy(alpha = 0.8f), 0.24f to Color.Transparent))
+            },
+        )
     }
 }
