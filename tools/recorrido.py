@@ -97,6 +97,9 @@ if PKG + "/com.cinepr.player" in adb("shell", "dumpsys", "activity", "top"):
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
 find("Universo Marvel", 40); find(" películas", 40); time.sleep(3); shot("27-sagas")
+y = str(find("Acción")[1])
+for _ in range(2):
+    adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
 tap("Terror"); time.sleep(5); shot("28-sagas-terror"); tap("El Conjuro"); find("en orden"); time.sleep(3); shot("29-saga")
 tap("La marea alta") if any("La marea alta" in t for t, _, _ in nodes()) else tap("Doce faros"); find("Saga completa"); shot("30-ficha-con-saga"); back(); back(); back()
 find("SAGAS"); key("KEYCODE_DPAD_RIGHT"); time.sleep(2); find("LISTAS"); shot("21-rueda-listas")
