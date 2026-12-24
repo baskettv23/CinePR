@@ -1,0 +1,14 @@
+{
+  "cinepr": 1,
+  "name": "Internet Archive",
+  "description": "Largometrajes de la colección Feature Films de archive.org",
+  "version": "1.0",
+  "movie": "https://archive.org/advancedsearch.php?q=collection%3Afeature_films%20AND%20title%3A%28{originalTitle}%29&fl=identifier,title,btih,item_size,downloads&sort=downloads%20desc&rows=20&output=json",
+  "results": "response.docs",
+  "fields": {
+    "title": "title",
+    "infoHash": "btih",
+    "size": "item_size",
+    "detail": "archive.org/details/{identifier}"
+  }
+}

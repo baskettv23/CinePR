@@ -1,0 +1,129 @@
+package com.cinepr.sources
+
+import com.cinepr.core.MediaType
+import com.cinepr.core.Network
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class SourcesTest {
+    private val movie = StreamQuery(MediaType.MOVIE, "Metrópolis", "Metropolis", "1927", "tt0017136", 19)
+    private val show = StreamQuery(MediaType.TV, "Serie", "Show", "2020", "tt1234567", 55, 2, 7)
+
+    private fun detect(json: String) =
+        SourceRepository.detect("https://x.org/abc/manifest.json", Network.json.parseToJsonElement(json).jsonObject)
+
+    @Test
+    fun detectaAddonConRecursosMixtos() {
+        val s = detect("""{"id":"a","name":"A","version":"1.0","resources":["catalog",{"name":"stream","types":["movie"],"idPrefixes":["tt"]}],"types":["movie","series"]}""")
+        assertEquals(SourceKind.ADDON, s.kind)
+        assertEquals(listOf("movie"), s.types)
+        assertEquals("tt0017136", AddonProtocol.streamId(s, movie))
+        assertTrue(s.canPlay)
+    }
+
+    @Test
+    fun addonSoloDeCatalogoNoSeConsulta() {
+        assertFalse(detect("""{"id":"a","name":"A","version":"1","resources":["catalog"],"types":[]}""").canPlay)
+    }
+
+    @Test
+    fun idDeEpisodioYPrefijoTmdb() {
+        val s = detect("""{"id":"a","name":"A","resources":["stream"],"idPrefixes":["tmdb:"]}""")
+        assertEquals("tmdb:55:2:7", AddonProtocol.streamId(s, show))
+        assertNull(AddonProtocol.streamId(s.copy(idPrefixes = listOf("kitsu:")), show))
+    }
+
+    @Test
+    fun repositorioCloudstreamSeListaPeroNoSeReproduce() {
+        val s = detect("""{"name":"Repo","manifestVersion":1,"pluginLists":["https://x.org/plugins.json"]}""")
+        assertEquals(SourceKind.CLOUDSTREAM, s.kind)
+        assertFalse(s.canPlay)
+    }
+
+    @Test
+    fun leeStreamsDeAddon() {
+        val s = detect("""{"id":"a","name":"A","resources":["stream"]}""")
+        val items = AddonProtocol.parse(
+            """{"streams":[
+              {"name":"A\n1080p","title":"Metropolis.1927.1080p.x265\n👤 42 💾 2.5 GB ⚙️ Archivo","infoHash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","fileIdx":1,"sources":["tracker:udp://t.org:80","dht:x"]},
+              {"name":"HLS","url":"https://x.org/v.m3u8","behaviorHints":{"proxyHeaders":{"request":{"Referer":"https://x.org"}}}},
+              {"name":"externo","externalUrl":"https://x.org"}]}""",
+            s, 0,
+        )
+        assertEquals(2, items.size)
+        assertEquals(1080, items[0].quality)
+        assertEquals(42, items[0].seeds)
+        assertEquals((2.5 * (1L shl 30)).toLong(), items[0].sizeBytes)
+        assertTrue(items[0].magnet!!.contains("&tr=udp%3A%2F%2Ft.org%3A80"))
+        assertTrue(items[1].isDirect)
+        assertEquals("https://x.org", items[1].headers["Referer"])
+    }
+
+    /** El plugin de ejemplo del repositorio, contra una respuesta con la forma real de archive.org. */
+    @Test
+    fun pluginDeEjemplo() {
+        val json = File("../docs/plugins/internet-archive.json").readText()
+        val source = detect(json)
+        val spec = source.plugin!!
+        assertEquals(listOf("movie"), source.types)
+        val url = PluginEngine.requestUrl(spec, movie)!!
+        assertTrue(url, url.contains("Metropolis"))
+        assertNull(PluginEngine.requestUrl(spec, show))
+        val items = PluginEngine.parse(
+            spec,
+            """{"response":{"docs":[{"btih":"576235765c892a03da682c81ad4d68bd2681de70","downloads":373,"identifier":"double-feature","item_size":1770019748,"title":["Double Feature 720p"]},{"identifier":"x","title":"sin torrent"}]}}""",
+            "Archive", 0,
+        )
+        assertEquals(1, items.size)
+        assertEquals(1770019748L, items[0].sizeBytes)
+        assertEquals(720, items[0].quality)
+        assertTrue(items[0].magnet!!.startsWith("magnet:?xt=urn:btih:576235765c"))
+    }
+
+    @Test
+    fun plantillaConDatoAusenteNoSePide() {
+        val spec = detect("""{"cinepr":1,"name":"P","movie":"https://a.org/{title}/{year}","fields":{"title":"t","url":"https://a.org/{id}.mp4"}}""").plugin!!
+        assertEquals("https://a.org/Metr%C3%B3polis/1927", PluginEngine.requestUrl(spec, movie))
+        assertNull(PluginEngine.requestUrl(spec, movie.copy(year = null)))
+        val items = PluginEngine.parse(spec, """[{"t":"uno","id":7},{"t":"dos"}]""", "P", 0)
+        assertEquals(listOf("https://a.org/7.mp4"), items.map { it.url })
+    }
+
+    @Test
+    fun configuracionSeGuardaYSeLee() {
+        val s = detect("""{"cinepr":1,"name":"P","movie":"https://a.org/{title}","fields":{"title":"t","url":"u"}}""")
+        val text = Network.json.encodeToString(SourceConfig.serializer(), s)
+        assertEquals(s, Network.json.decodeFromString(SourceConfig.serializer(), text))
+    }
+
+    @Test
+    fun ordenaPorCalidadPreferidaYQuitaRepetidos() {
+        fun item(q: Int, seeds: Int, hash: String, p: Int = 0) =
+            StreamItem("S", p, "t", quality = q, seeds = seeds, infoHash = hash, magnet = "magnet:?x")
+        val list = listOf(item(2160, 90, "a"), item(1080, 5, "b", 1), item(720, 99, "c"), item(1080, 5, "b"))
+        val best = StreamRanker.arrange(list, StreamSort.BEST, 1080)
+        assertEquals(3, best.size)
+        assertEquals("b", best.first().infoHash)
+        assertEquals(0, best.first().sourcePriority)
+        assertEquals("a", best.last().infoHash)
+        assertEquals("a", StreamRanker.arrange(list, StreamSort.QUALITY, 1080).first().infoHash)
+        assertEquals("c", StreamRanker.arrange(list, StreamSort.SEEDS, 1080).first().infoHash)
+    }
+
+    @Test
+    fun noConfundeAnioConCalidad() {
+        assertEquals(0, StreamParser.quality("Pelicula 1927"))
+        assertEquals(2160, StreamParser.quality("Show 4K HDR"))
+    }
+
+    @Test
+    fun normalizaEnlaces() {
+        assertEquals("https://a.org/manifest.json", SourceRepository.normalizeUrl(" stremio://a.org/manifest.json "))
+        assertEquals("https://a.org/repo.json", SourceRepository.normalizeUrl("cloudstreamrepo://a.org/repo.json"))
+    }
+}

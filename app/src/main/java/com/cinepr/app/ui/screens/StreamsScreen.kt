@@ -1,0 +1,325 @@
+package com.cinepr.app.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.cinepr.app.AppContainer
+import com.cinepr.app.ui.ButtonStyle
+import com.cinepr.app.ui.Choice
+import com.cinepr.app.ui.CineButton
+import com.cinepr.app.ui.Loading
+import com.cinepr.app.ui.LocalContainer
+import com.cinepr.app.ui.LocalPalette
+import com.cinepr.app.ui.LocalSettings
+import com.cinepr.app.ui.Notice
+import com.cinepr.app.ui.ProgressLine
+import com.cinepr.app.ui.Routes
+import com.cinepr.app.ui.ScreenHeader
+import com.cinepr.app.ui.Type
+import com.cinepr.app.ui.launchPlayer
+import com.cinepr.app.ui.press
+import com.cinepr.core.Format
+import com.cinepr.core.MediaType
+import com.cinepr.core.Outcome
+import com.cinepr.core.WatchEntry
+import com.cinepr.core.tr
+import com.cinepr.debrid.DebridService
+import com.cinepr.debrid.FileHint
+import com.cinepr.debrid.ResolveState
+import com.cinepr.metadata.TitleDetail
+import com.cinepr.sources.SourceBatch
+import com.cinepr.sources.StreamItem
+import com.cinepr.sources.StreamQuery
+import com.cinepr.sources.StreamRanker
+import com.cinepr.sources.StreamSort
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class StreamsState(
+    val detail: TitleDetail? = null,
+    val error: String? = null,
+    val batches: List<SourceBatch> = emptyList(),
+    /** Cuántas fuentes se están consultando. */
+    val asked: Int = 0,
+    val searching: Boolean = true,
+)
+
+class StreamsViewModel(
+    private val container: AppContainer,
+    private val type: MediaType,
+    private val id: Int,
+    private val season: Int?,
+    private val episode: Int?,
+) : ViewModel() {
+    private val _state = MutableStateFlow(StreamsState())
+    val state = _state.asStateFlow()
+    private var job: Job? = null
+
+    init {
+        search()
+    }
+
+    fun search() {
+        job?.cancel()
+        _state.value = StreamsState()
+        job = viewModelScope.launch {
+            val d = when (val r = container.metadata.detail(type, id)) {
+                is Outcome.Ok -> r.value
+                is Outcome.Err -> {
+                    _state.value = StreamsState(error = r.message, searching = false)
+                    return@launch
+                }
+            }
+            _state.update { it.copy(detail = d, asked = container.sources.sources.value.count { s -> s.enabled && s.canPlay }) }
+            val query = StreamQuery(type, d.title.name, d.originalName, d.title.year, d.imdbId, id, season, episode)
+            container.sources.streams(query).collect { batch -> _state.update { it.copy(batches = it.batches + batch) } }
+            _state.update { it.copy(searching = false) }
+        }
+    }
+}
+
+/** Resuelve un magnet con el servicio debrid. Lo comparten la lista de fuentes y la Bóveda. */
+class ResolveViewModel : ViewModel() {
+    private val _state = MutableStateFlow<ResolveState?>(null)
+    val state = _state.asStateFlow()
+    private var job: Job? = null
+
+    fun start(service: DebridService, magnet: String, hint: FileHint = FileHint()) {
+        job?.cancel()
+        _state.value = ResolveState.Working(tr("Conectando con ${service.name}", "Connecting to ${service.name}"))
+        job = viewModelScope.launch { service.resolve(magnet, hint).collect { _state.value = it } }
+    }
+
+    fun close() {
+        job?.cancel()
+        _state.value = null
+    }
+}
+
+@Composable
+fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (String) -> Unit, back: () -> Unit) {
+    val container = LocalContainer.current
+    val context = LocalContext.current
+    val settings = LocalSettings.current
+    val p = LocalPalette.current
+    val vm: StreamsViewModel = viewModel { StreamsViewModel(container, type, id, season, episode) }
+    val resolver: ResolveViewModel = viewModel { ResolveViewModel() }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val resolving by resolver.state.collectAsStateWithLifecycle()
+    var sort by rememberSaveable { mutableStateOf(StreamSort.BEST) }
+    var quality by rememberSaveable { mutableStateOf<Int?>(null) }
+    var needsService by remember { mutableStateOf<StreamItem?>(null) }
+
+    val all = remember(state.batches) { state.batches.flatMap { it.items } }
+    val qualities = remember(all) { all.map { it.quality }.distinct().sortedDescending() }
+    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb) {
+        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality)
+    }
+    val d = state.detail
+    val label = d?.title?.name.orEmpty() + if (season != null) " T$season E$episode" else ""
+
+    fun play(url: String, headers: Map<String, String> = emptyMap()) {
+        val title = d?.title ?: return
+        launchPlayer(context, container, p, url, label, WatchEntry(playKey(type, id, season, episode), title, season, episode), headers)
+    }
+
+    fun open(item: StreamItem) {
+        val url = item.url
+        val magnet = item.magnet
+        val service = container.debrid.active(settings.preferredDebrid)
+        when {
+            url != null -> play(url, item.headers)
+            magnet != null && service != null -> resolver.start(service, magnet, FileHint(item.fileName, season, episode, item.fileIndex))
+            else -> needsService = item
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(label.ifEmpty { tr("Fuentes", "Sources") }, back)
+        when {
+            state.error != null -> Notice(tr("No se pudo buscar", "Couldn't search"), state.error.orEmpty(), action = tr("Reintentar", "Retry"), onAction = vm::search)
+            d == null -> Loading()
+            state.asked == 0 -> Notice(
+                tr("No tienes fuentes activas", "You have no active sources"),
+                tr("CinePR no trae ninguna. Añade un addon o un plugin con la URL de su manifiesto.", "CinePR ships with none. Add an addon or plugin using its manifest URL."),
+                action = tr("Ir a Fuentes", "Go to Sources"), onAction = { go(Routes.SOURCES) },
+            )
+            else -> LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item { SearchStatus(state, shown.size) }
+                if (all.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(StreamSort.entries) { s -> Choice(s.label, sort == s) { sort = s } }
+                        }
+                    }
+                    if (qualities.size > 1) item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { Choice(tr("Toda calidad", "Any quality"), quality == null) { quality = null } }
+                            items(qualities) { q -> Choice(qualityName(q), quality == q) { quality = q } }
+                        }
+                    }
+                }
+                items(shown, key = { it.key }) { StreamRow(it) { open(it) } }
+                if (!state.searching && shown.isEmpty()) item {
+                    Notice(
+                        tr("Ninguna fuente lo tiene", "No source has it"),
+                        if (all.isEmpty()) tr("Prueba a añadir otra fuente o a actualizar las que tienes.", "Try adding another source or updating the ones you have.")
+                        else tr("Los filtros o el tamaño máximo de Ajustes ocultan los resultados.", "Your filters or the maximum size in Settings are hiding the results."),
+                        action = tr("Buscar otra vez", "Search again"), onAction = vm::search,
+                    )
+                }
+            }
+        }
+    }
+
+    ResolveDialog(resolving, resolver::close) { play(it) }
+
+    needsService?.let { item ->
+        val none = tr("No hay ninguna app que abra magnets", "No app can open magnets")
+        AlertDialog(
+            onDismissRequest = { needsService = null },
+            containerColor = p.roomRaised,
+            title = { Text(tr("Esto es un torrent", "This is a torrent"), style = Type.section, color = p.text) },
+            text = {
+                Text(
+                    tr("Para reproducirlo aquí, conecta Real-Debrid o TorBox. También puedes abrir el magnet en otra app.", "To play it here, connect Real-Debrid or TorBox. You can also open the magnet in another app."),
+                    style = Type.body, color = p.text,
+                )
+            },
+            confirmButton = { CineButton(tr("Conectar", "Connect")) { needsService = null; go(Routes.settings("debrid")) } },
+            dismissButton = {
+                CineButton(tr("Otra app", "Other app"), style = ButtonStyle.QUIET) {
+                    needsService = null
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.magnet))) }
+                        .onFailure { Toast.makeText(context, none, Toast.LENGTH_LONG).show() }
+                }
+            },
+        )
+    }
+}
+
+private fun qualityName(q: Int) = when (q) {
+    0 -> tr("Sin indicar", "Unknown")
+    2160 -> "4K"
+    else -> "${q}p"
+}
+
+@Composable
+private fun SearchStatus(state: StreamsState, count: Int) {
+    val p = LocalPalette.current
+    val failed = state.batches.filter { it.error != null }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            if (state.searching) tr("Respondieron ${state.batches.size} de ${state.asked} fuentes", "${state.batches.size} of ${state.asked} sources responded")
+            else if (count == 1) tr("1 resultado", "1 result") else tr("$count resultados", "$count results"),
+            style = Type.strong, color = p.text,
+        )
+        if (state.searching) ProgressLine(null)
+        failed.forEach { Text("${it.source.name}: ${it.error}", style = Type.small, color = p.muted) }
+    }
+}
+
+/** Fila con forma de boleto: calidad en el talón de color; tamaño, seeds y fuente en el cuerpo. */
+@Composable
+private fun StreamRow(s: StreamItem, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().press(RoundedCornerShape(10.dp), focusScale = 1.02f, onClick = onClick).background(p.roomRaised).heightIn(min = 84.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.padding(start = 12.dp).width(74.dp).background(if (s.quality >= 1080) p.accent else p.paper, RoundedCornerShape(6.dp)).padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(s.qualityLabel, style = Type.section, color = if (s.quality >= 1080) p.onAccent else p.ink, maxLines = 1)
+        }
+        Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(s.title, style = Type.strong, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val facts = listOfNotNull(
+                s.sizeBytes?.let(Format::bytes),
+                s.seeds?.let { "$it seeds" },
+                if (s.isDirect) tr("Enlace directo", "Direct link") else "Torrent",
+            )
+            Text(facts.joinToString("   "), style = Type.small, color = p.text)
+            Text((listOf(s.sourceName) + s.tags).joinToString(", "), style = Type.small, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun ResolveDialog(state: ResolveState?, onClose: () -> Unit, onReady: (String) -> Unit) {
+    val p = LocalPalette.current
+    LaunchedEffect(state) {
+        if (state is ResolveState.Ready) {
+            onClose()
+            onReady(state.url)
+        }
+    }
+    if (state == null || state is ResolveState.Ready) return
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = p.roomRaised,
+        title = {
+            Text(
+                if (state is ResolveState.Failed) tr("No se pudo preparar", "Couldn't prepare it") else tr("Preparando el vídeo", "Preparing the video"),
+                style = Type.section, color = p.text,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when (state) {
+                    is ResolveState.Working -> {
+                        Text(state.message + (state.progress?.let { ": ${(it * 100).toInt()} %" } ?: ""), style = Type.body, color = p.text)
+                        ProgressLine(state.progress)
+                        if (state.progress != null) Text(
+                            tr("Si aún no lo tenía descargado puede tardar. Cierra sin miedo: seguirá en la Bóveda.", "If it wasn't already downloaded this can take a while. You can close this: it stays in the Vault."),
+                            style = Type.small, color = p.muted,
+                        )
+                    }
+                    is ResolveState.Failed -> Text(state.message, style = Type.body, color = p.text)
+                    is ResolveState.Ready -> Unit
+                }
+            }
+        },
+        confirmButton = { CineButton(tr("Cerrar", "Close"), style = ButtonStyle.PAPER, onClick = onClose) },
+    )
+}

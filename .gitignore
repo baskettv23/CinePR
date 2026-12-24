@@ -1,0 +1,30 @@
+# Claves de API: nunca se suben al repositorio
+secrets.properties
+local.properties
+google-services.json
+.env
+*.env
+
+# Firma
+keystore/
+*.jks
+*.keystore
+
+# Compilación
+.gradle/
+build/
+.kotlin/
+.externalNativeBuild/
+.cxx/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+
+# IDE y sistema
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

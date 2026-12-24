@@ -1,0 +1,106 @@
+name: Compilar y publicar APK
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '**.md', 'docs/**', 'tools/**', '.github/workflows/prueba-visual.yml' ]
+  workflow_dispatch:
+  schedule:
+    # GitHub borra las cachés sin uso tras 7 días: esto mantiene viva la llave de firma.
+    - cron: '23 14 * * 1,4'
+
+permissions:
+  contents: write
+
+concurrency: apk
+
+env:
+  SIGNING_CACHE_KEY: cinepr-signing-v1
+
+jobs:
+  conservar-llave:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: keystore
+          key: ${{ env.SIGNING_CACHE_KEY }}
+
+  apk:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Pruebas unitarias
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest
+
+      # Opcional: si existen estos secretos, la APK lleva las claves dentro. En un repositorio
+      # público cualquiera podría extraerlas; sin ellos, cada persona pone la suya en Ajustes.
+      - name: Claves de API
+        env:
+          TMDB: ${{ secrets.TMDB_API_KEY }}
+          OMDB: ${{ secrets.OMDB_API_KEY }}
+        run: printf 'TMDB_API_KEY=%s\nOMDB_API_KEY=%s\n' "$TMDB" "$OMDB" > secrets.properties
+
+      - name: Recuperar llave de firma
+        uses: actions/cache/restore@v4
+        with:
+          path: keystore
+          key: ${{ env.SIGNING_CACHE_KEY }}
+
+      - name: Preparar llave de firma
+        id: llave
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CINEPR_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.CINEPR_STORE_PASSWORD }}
+        run: |
+          mkdir -p keystore
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > keystore/cinepr.jks
+            echo "$STORE_PASSWORD" > keystore/pass.txt
+          elif [ ! -f keystore/cinepr.jks ]; then
+            PASS=$(openssl rand -hex 20)
+            keytool -genkeypair -keystore keystore/cinepr.jks -storetype PKCS12 -storepass "$PASS" -keypass "$PASS" \
+              -alias cinepr -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=CinePR"
+            echo "$PASS" > keystore/pass.txt
+            echo "nueva=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Guardar llave nueva
+        if: steps.llave.outputs.nueva == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: keystore
+          key: ${{ env.SIGNING_CACHE_KEY }}
+
+      - name: Compilar
+        run: |
+          export CINEPR_STORE_PASSWORD="$(cat keystore/pass.txt)"
+          ./gradlew :app:assembleRelease -PappVersionCode=${{ github.run_number }}
+          cp app/build/outputs/apk/release/app-release.apk CinePR.apk
+          sha256sum CinePR.apk > CinePR.apk.sha256
+
+      - name: Comprobar la firma
+        run: |
+          CERT=$("$(ls -d "$ANDROID_HOME"/build-tools/*/ | tail -1)apksigner" verify --print-certs CinePR.apk)
+          echo "$CERT"
+          echo "$CERT" | grep -q "CN=Android Debug" && { echo "::error::La APK salió con la llave de depuración"; exit 1; } || true
+
+      - name: Publicar versión
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: CinePR 1.0.${{ github.run_number }}
+          body: ${{ github.event.head_commit.message }}
+          files: |
+            CinePR.apk
+            CinePR.apk.sha256

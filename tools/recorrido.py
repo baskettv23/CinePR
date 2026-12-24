@@ -1,0 +1,119 @@
+"""Recorre CinePR en el emulador por adb. Falla si la app se cierra o no aparece un texto esperado."""
+import os
+import re
+import subprocess
+import sys
+import time
+
+APK = "app/build/outputs/apk/debug/app-debug.apk"
+PKG = "com.cinepr.app"
+OUT = "capturas"
+os.makedirs(OUT, exist_ok=True)
+
+
+def adb(*a, binary=False):
+    r = subprocess.run(["adb", *a], capture_output=True)
+    return r.stdout if binary else r.stdout.decode(errors="replace")
+
+
+def shot(name):
+    with open(f"{OUT}/{name}.png", "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+    print("captura", name, flush=True)
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    xml = adb("shell", "cat", "/sdcard/ui.xml")
+    for m in re.finditer(r"<node [^>]*>", xml):
+        n = m[0]
+        t = re.search(r' text="([^"]*)"', n)[1] or re.search(r'content-desc="([^"]*)"', n)[1]
+        b = list(map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups()))
+        yield t, ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2), "EditText" in n
+
+
+def find(text, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        for t, c, _ in nodes():
+            if text in t:
+                return c
+        time.sleep(1)
+    shot("fallo")
+    open(f"{OUT}/logcat.txt", "w").write(adb("logcat", "-d", "-t", "3000"))
+    sys.exit(f"No aparece «{text}». En pantalla: {[t for t, _, _ in nodes() if t][:40]}")
+
+
+def tap(text):
+    x, y = find(text)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(2.5)
+
+
+def key(*codes):
+    for c in codes:
+        adb("shell", "input", "keyevent", c)
+        time.sleep(0.9)
+
+
+def back():
+    key("KEYCODE_BACK")
+    time.sleep(1.5)
+
+
+adb("install", "-r", APK)
+adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
+adb("logcat", "-c")
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+find("PELÍCULAS", 60)
+time.sleep(4)
+shot("01-rueda")
+adb("shell", "input", "swipe", "800", "1200", "560", "1200", "900")
+shot("02-rueda-girando")
+time.sleep(1)
+adb("shell", "am", "force-stop", PKG)
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+find("PELÍCULAS", 40)
+time.sleep(2)
+
+tap("PELÍCULAS"); find("Tendencias"); time.sleep(3); shot("03-peliculas")
+tap("La marea alta"); find("Buscar fuentes"); time.sleep(3); shot("04-ficha")
+tap("Buscar fuentes"); find("No tienes fuentes activas"); shot("05-sin-fuentes")
+tap("Ir a Fuentes"); find("Añadir fuente")
+field = next(c for _, c, e in nodes() if e)
+adb("shell", "input", "tap", *map(str, field)); time.sleep(1)
+adb("shell", "input", "text", "http://10.0.2.2:8099/addon/manifest.json"); key("KEYCODE_ENTER")
+find("Addon de prueba añadida"); time.sleep(1); shot("06-fuentes")
+back()
+if any("Añadir fuente" in t for t, _, _ in nodes()):
+    back()
+tap("Volver"); tap("Buscar fuentes"); find("resultados"); time.sleep(1); shot("07-resultados")
+tap("x265"); shot("08-torrent-sin-debrid"); back()
+tap("HLS"); time.sleep(9); shot("09-reproductor"); back()
+if PKG + "/com.cinepr.player" in adb("shell", "dumpsys", "activity", "top"):
+    back()
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
+tap("Actualizar"); time.sleep(6); shot("10-actualizar"); tap("Cerrar")
+
+# Con teclas, como el mando de una TV, y a tamaño de TV.
+adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4)
+key("KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
+key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("12-tv-series")
+key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha"); back(); back()
+find("SERIES")
+key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
+key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
+tap("Matiné"); time.sleep(2); shot("16-tv-matine")
+tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
+adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(3)
+find("Debrid"); shot("18-debrid")
+tap("Idioma y calidad"); shot("19-idioma"); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
+
+log = adb("logcat", "-d")
+open(f"{OUT}/logcat.txt", "w").write(log[-400000:])
+if "FATAL EXCEPTION" in log:
+    i = log.index("FATAL EXCEPTION")
+    sys.exit("La app se cerró:\n" + log[i:i + 3000])
+print("Recorrido completo sin cierres")

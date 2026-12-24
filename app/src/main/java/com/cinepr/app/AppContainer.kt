@@ -1,0 +1,63 @@
+package com.cinepr.app
+
+import android.app.Application
+import com.cinepr.core.AppSettings
+import com.cinepr.core.Lang
+import com.cinepr.core.Library
+import com.cinepr.core.Network
+import com.cinepr.core.SecureStore
+import com.cinepr.core.SettingsStore
+import com.cinepr.debrid.DebridManager
+import com.cinepr.metadata.BuildKeys
+import com.cinepr.metadata.MetadataRepository
+import com.cinepr.sources.SourceRepository
+import com.cinepr.updater.Updater
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+
+class CineApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}
+
+/** Dependencias de la app, creadas a mano: son pocas y así el arranque se lee de arriba abajo. */
+class AppContainer(app: Application) {
+    val settings = SettingsStore(app)
+
+    /** Se lee una vez al arrancar porque el tamaño de la caché y el idioma se necesitan antes de dibujar nada. */
+    val initial: AppSettings = runBlocking { settings.current() }
+
+    init {
+        Lang.tag = initial.language
+        Network.metadataTtlHours = initial.cacheHours
+    }
+
+    val secure = SecureStore(app)
+    private val http = Network.baseClient()
+    val metadata = MetadataRepository(
+        secure = secure,
+        buildKeys = BuildKeys(BuildConfig.TMDB_API_KEY, BuildConfig.OMDB_API_KEY),
+        client = Network.metadataClient(app, http, initial.cacheMb),
+        tmdbBaseUrl = BuildConfig.TMDB_BASE_URL,
+        imageBaseUrl = BuildConfig.TMDB_IMAGE_URL,
+    )
+    val debrid = DebridManager(secure, http)
+    val sources = SourceRepository(secure, http)
+    val library = Library.get(app)
+    val updater = Updater(app, http, BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME)
+
+    private val refreshState = MutableStateFlow(0)
+
+    /** Cambia cada vez que hay que volver a pedir los metadatos (actualizar, clave nueva, otro idioma). */
+    val refreshTick: StateFlow<Int> = refreshState.asStateFlow()
+
+    fun reloadMetadata() = refreshState.update { it + 1 }
+}

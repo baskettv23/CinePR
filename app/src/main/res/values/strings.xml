@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El resto de los textos está en el código, junto a su traducción: ver core/Lang.kt -->
+<resources>
+    <string name="app_name" translatable="false">CinePR</string>
+</resources>

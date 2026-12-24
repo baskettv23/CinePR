@@ -1,0 +1,106 @@
+"""TMDb y addon simulados para la prueba en emulador. No contiene datos reales."""
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from PIL import Image, ImageDraw
+
+PORT = 8099
+VIDEO = "/tmp/cinepr-video"
+NAMES = ["La marea alta", "Doce faros", "El taxista de Ponce", "Bruma", "Carta desde Vieques", "Segundo turno",
+         "La casa del mangle", "Kilómetro 31", "Noche de San Juan", "El último guaraguao", "Vientos alisios", "Cañaveral"]
+
+
+def item(i, kind):
+    name = NAMES[i % len(NAMES)] + ("" if i < len(NAMES) else f" {i // len(NAMES) + 1}")
+    d = {"id": 100 + i, "poster_path": f"/p{i}.jpg", "backdrop_path": f"/b{i}.jpg", "vote_average": 5.5 + (i * 7 % 40) / 10,
+         "overview": "Cuando el faro se apaga, una familia tiene una sola noche para encontrar a quien lo cuidaba.", "media_type": kind}
+    d.update({"title": name, "release_date": f"{1990 + i}-05-01"} if kind == "movie" else {"name": name, "first_air_date": f"{2000 + i % 25}-05-01"})
+    return d
+
+
+def tmdb(path, q):
+    if m := re.fullmatch(r"/tv/(\d+)/season/(\d+)", path):
+        return {"episodes": [{"episode_number": n, "name": f"Capítulo {n}", "still_path": f"/s{n}.jpg", "air_date": f"2024-02-{n:02}", "runtime": 48} for n in range(1, 9)]}
+    if m := re.fullmatch(r"/(movie|tv)/(\d+)", path):
+        kind, i = m[1], int(m[2]) - 100
+        d = item(i, kind)
+        d.update({
+            "tagline": "Alguien tiene que quedarse", "runtime": 118 if kind == "movie" else None,
+            "genres": [{"id": 1, "name": "Drama"}, {"id": 2, "name": "Misterio"}], "original_title": "High Tide",
+            "external_ids": {"imdb_id": "tt0000100"},
+            "credits": {"cast": [{"name": f"Actor {n}", "character": f"Papel {n}", "profile_path": f"/c{n}.jpg"} for n in range(8)]},
+            "recommendations": {"results": [item(n, kind) for n in range(6)]},
+        })
+        if kind == "tv":
+            d["seasons"] = [{"season_number": n, "episode_count": 8} for n in range(0, 4)]
+        return d
+    if path.startswith("/genre/"):
+        return {"genres": [{"id": n, "name": g} for n, g in enumerate(["Acción", "Comedia", "Drama", "Misterio", "Terror"], 1)]}
+    if path == "/configuration":
+        return {"images": {}}
+    kind = "tv" if "/tv" in path else "movie"
+    page = int(q.get("page", ["1"])[0])
+    return {"page": page, "total_pages": 3, "results": [item((page - 1) * 20 + n, kind) for n in range(20)]}
+
+
+def picture(name):
+    h = hashlib.md5(name.encode()).digest()
+    w, ht = (780, 440) if name[1] in "bs" else (342, 513)
+    im = Image.new("RGB", (w, ht), tuple(60 + b % 120 for b in h[:3]))
+    d = ImageDraw.Draw(im)
+    for k in range(6):
+        x, y, r = h[k] * w // 255, h[k + 6] * ht // 255, 40 + h[k + 3] % 130
+        d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(90 + b % 160 for b in h[k:k + 3]))
+    out = io.BytesIO()
+    im.save(out, "JPEG")
+    return out.getvalue()
+
+
+def streams():
+    host = f"http://10.0.2.2:{PORT}"
+    out = [{"name": "Prueba\n1080p", "title": "La.marea.alta.1080p.HLS.Latino\n💾 1.4 GB", "url": f"{host}/video/v.m3u8"}]
+    for q, s, g in [("2160p", 34, "18.2"), ("1080p", 210, "4.1"), ("720p", 88, "1.9"), ("480p", 5, "0.7")]:
+        out.append({"name": f"Prueba\n{q}", "title": f"La.marea.alta.{q}.x265.Dual\n👤 {s} 💾 {g} GB ⚙️ Demo", "infoHash": hashlib.sha1(q.encode()).hexdigest(), "fileIdx": 0})
+    return {"streams": out}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path.startswith("/3/"):
+            return self.reply(json.dumps(tmdb(u.path[2:], parse_qs(u.query))).encode(), "application/json")
+        if u.path.startswith("/img/"):
+            return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
+        if u.path == "/addon/manifest.json":
+            m = {"id": "pr.prueba", "name": "Addon de prueba", "version": "1.0.0", "description": "Resultados inventados para la prueba automática.",
+                 "resources": ["stream"], "types": ["movie", "series"], "idPrefixes": ["tt"]}
+            return self.reply(json.dumps(m).encode(), "application/json")
+        if u.path.startswith("/addon/stream/"):
+            return self.reply(json.dumps(streams()).encode(), "application/json")
+        if u.path.startswith("/video/"):
+            f = os.path.join(VIDEO, os.path.basename(u.path))
+            if os.path.exists(f):
+                return self.reply(open(f, "rb").read(), "application/vnd.apple.mpegurl" if f.endswith("m3u8") else "video/mp2t")
+        self.send_error(404)
+
+    def reply(self, body, kind):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+os.makedirs(VIDEO, exist_ok=True)
+subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=60", "-f", "lavfi", "-i", "sine=d=60",
+                "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-hls_time", "4", "-hls_list_size", "0", f"{VIDEO}/v.m3u8"], check=True)
+ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

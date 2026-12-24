@@ -1,0 +1,171 @@
+package com.cinepr.app.ui
+
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.cinepr.app.AppContainer
+import com.cinepr.app.ui.screens.DetailScreen
+import com.cinepr.app.ui.screens.ExploreScreen
+import com.cinepr.app.ui.screens.LibraryScreen
+import com.cinepr.app.ui.screens.SearchScreen
+import com.cinepr.app.ui.screens.SettingsScreen
+import com.cinepr.app.ui.screens.SourcesScreen
+import com.cinepr.app.ui.screens.StreamsScreen
+import com.cinepr.app.ui.screens.VaultScreen
+import com.cinepr.app.ui.screens.WheelScreen
+import com.cinepr.core.MediaType
+import com.cinepr.core.Title
+import com.cinepr.core.tr
+import com.cinepr.player.PlayerActivity
+
+object Routes {
+    const val WHEEL = "wheel"
+    const val MOVIES = "movies"
+    const val SHOWS = "shows"
+    const val SEARCH = "search"
+    const val LIBRARY = "library"
+    const val SOURCES = "sources"
+    const val VAULT = "vault"
+    const val SETTINGS = "settings"
+    fun settings(section: String) = "settings?section=$section"
+    fun detail(t: Title) = "detail/${t.type.name}/${t.id}"
+    fun streams(type: MediaType, id: Int, season: Int?, episode: Int?) = "streams/${type.name}/$id?s=${season ?: -1}&e=${episode ?: -1}"
+}
+
+@Composable
+fun AppRoot() {
+    val nav = rememberNavController()
+    val container = LocalContainer.current
+    val settings = LocalSettings.current
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val updates: UpdateViewModel = viewModel { UpdateViewModel(container) }
+    var showUpdates by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (settings.checkUpdates) {
+            updates.checkQuietly { version ->
+                Toast.makeText(context, tr("Hay una versión nueva: $version", "New version available: $version"), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val go: (String) -> Unit = { nav.navigate(it) { launchSingleTop = true } }
+    val back: () -> Unit = { nav.goBack() }
+    val update: @Composable () -> Unit = {
+        IconButtonBox(Icons.Filled.Refresh, tr("Actualizar", "Update")) { showUpdates = true }
+    }
+
+    Box(Modifier.fillMaxSize().background(p.room).safeDrawingPadding()) {
+        NavHost(
+            nav,
+            startDestination = Routes.WHEEL,
+            enterTransition = { enter(settings.animations) },
+            exitTransition = { exit(settings.animations) },
+            popEnterTransition = { popEnter(settings.animations) },
+            popExitTransition = { popExit(settings.animations) },
+        ) {
+            composable(Routes.WHEEL) { WheelScreen(go) { showUpdates = true } }
+            composable(Routes.MOVIES) { ExploreScreen(MediaType.MOVIE, go, back, update) }
+            composable(Routes.SHOWS) { ExploreScreen(MediaType.TV, go, back, update) }
+            composable(Routes.SEARCH) { SearchScreen(go, back) }
+            composable(Routes.LIBRARY) { LibraryScreen(go, back) }
+            composable(Routes.SOURCES) { SourcesScreen(back, update) }
+            composable(Routes.VAULT) { VaultScreen(go, back) }
+            composable(
+                "settings?section={section}",
+                arguments = listOf(navArgument("section") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e -> SettingsScreen(e.arguments?.getString("section"), go, back, update) }
+            composable("detail/{type}/{id}", arguments = titleArgs) { e -> DetailScreen(e.mediaType(), e.titleId(), go, back) }
+            composable(
+                "streams/{type}/{id}?s={s}&e={e}",
+                arguments = titleArgs + listOf(
+                    navArgument("s") { type = NavType.IntType; defaultValue = -1 },
+                    navArgument("e") { type = NavType.IntType; defaultValue = -1 },
+                ),
+            ) { e ->
+                StreamsScreen(
+                    e.mediaType(), e.titleId(),
+                    e.arguments?.getInt("s")?.takeIf { it >= 0 },
+                    e.arguments?.getInt("e")?.takeIf { it >= 0 },
+                    go, back,
+                )
+            }
+        }
+        if (showUpdates) UpdateDialog(updates) { showUpdates = false }
+    }
+}
+
+private val titleArgs = listOf(
+    navArgument("type") { type = NavType.StringType },
+    navArgument("id") { type = NavType.IntType },
+)
+
+private fun NavBackStackEntry.mediaType() = MediaType.valueOf(arguments?.getString("type") ?: MediaType.MOVIE.name)
+private fun NavBackStackEntry.titleId() = arguments?.getInt("id") ?: 0
+
+/** Un doble toque en "volver" no debe vaciar la pila y dejar la pantalla en blanco. */
+private fun NavHostController.goBack() {
+    if (previousBackStackEntry != null) popBackStack()
+}
+
+/*
+ * Transición de profundidad: la pantalla nueva llega desde el fondo y la anterior pasa por
+ * delante de la cámara, como si se entrara en el boleto elegido. Al volver ocurre al revés.
+ */
+private typealias Scope = AnimatedContentTransitionScope<NavBackStackEntry>
+
+private fun Scope.enter(on: Boolean): EnterTransition =
+    if (on) fadeIn(tween(260, 80)) + scaleIn(tween(340), initialScale = 0.88f) else EnterTransition.None
+
+private fun Scope.exit(on: Boolean): ExitTransition =
+    if (on) fadeOut(tween(200)) + scaleOut(tween(340), targetScale = 1.18f) else ExitTransition.None
+
+private fun Scope.popEnter(on: Boolean): EnterTransition =
+    if (on) fadeIn(tween(260, 80)) + scaleIn(tween(340), initialScale = 1.18f) else EnterTransition.None
+
+private fun Scope.popExit(on: Boolean): ExitTransition =
+    if (on) fadeOut(tween(200)) + scaleOut(tween(340), targetScale = 0.88f) else ExitTransition.None
+
+/** Abre el reproductor y, si se conoce el título, lo apunta en "seguir viendo". */
+fun launchPlayer(
+    context: android.content.Context,
+    container: AppContainer,
+    palette: Palette,
+    url: String,
+    label: String,
+    entry: com.cinepr.core.WatchEntry? = null,
+    headers: Map<String, String> = emptyMap(),
+) {
+    entry?.let(container.library::startWatching)
+    context.startActivity(PlayerActivity.intent(context, url, label, entry?.playKey, headers, palette.accent.toArgb()))
+}
