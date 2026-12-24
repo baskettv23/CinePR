@@ -178,7 +178,8 @@ tap("Reproducción"); shot("19-idioma"); tap("English"); time.sleep(4); find("La
 
 log = adb("logcat", "-d")
 open(f"{OUT}/logcat.txt", "w").write(log[-400000:])
-if "FATAL EXCEPTION" in log:
-    i = log.index("FATAL EXCEPTION")
+# Solo cuentan los cierres de la app: a veces el que falla es uiautomator.
+if f"Process: {PKG}" in log:
+    i = log.index(f"Process: {PKG}")
     sys.exit("La app se cerró:\n" + log[i:i + 3000])
 print("Recorrido completo sin cierres")
