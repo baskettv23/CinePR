@@ -52,13 +52,18 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
 - **Películas y Series**: tendencias, populares, mejor valoradas y estrenos, con filtro por género.
-- **Sagas**: más de 150 sagas con todas sus películas por orden de estreno, y buscador para cualquier otra. La lista de películas la mantiene TMDb, así que las nuevas entregas aparecen solas. Desde la ficha de una película se salta a su saga.
+- **Sagas**: más de 150 sagas con todas sus películas por orden de estreno, y buscador para cualquier otra. La lista de películas la mantiene TMDb, así que las nuevas entregas aparecen solas. Desde la ficha de una película se salta a su saga. Cuenta las que ya viste y te dice cuál toca.
+- **¿Qué veo?**: una ruleta de pósters que elige por ti entre películas, series, un género o Mi lista, sin repetir lo ya visto.
+- **Estrenos**: cuándo sale lo próximo de lo que sigues. Puede avisarte con una notificación.
 - **Listas**: las listas de títulos de tus addons, una fila por lista. «Ver todo» abre la lista completa.
 - **Buscar**: por título, ID de IMDb (`tt0017136`), ID de TMDb (`tmdb:movie:19`, `tmdb:tv:1399`) o pegando un enlace de cualquiera de las dos webs.
-- **Ficha**: sinopsis, reparto, puntuaciones, temporadas y episodios. En una película, «Buscar fuentes»; en una serie, toca el episodio.
+- **Ficha**: sinopsis, tráiler, reparto (toca a alguien para ver su filmografía), puntuaciones, temporadas y episodios. En una película, «Buscar fuentes»; en una serie, toca el episodio.
 - **Resultados**: calidad, tamaño, seeds y fuente. Se ordenan por recomendado, calidad, tamaño, seeds o fuente, y se filtran por calidad.
 - **Fuentes**: pega la URL de un manifiesto para añadir. Puedes activar, desactivar, eliminar y cambiar la prioridad con las flechas.
 - **Bóveda**: pega un magnet, un MP4 o un `.m3u8`, y gestiona los torrents de tu cuenta debrid.
+- **Reproductor**: si un enlace falla, prueba otro; al acabar un episodio, pone el siguiente; y si el audio no está en tu idioma, activa subtítulos. Las tres cosas se apagan en Ajustes, «Reproducción».
+- **Perfiles**: cada uno con su lista. El de niños solo enseña películas G o PG (clasificación de Estados Unidos) y series infantiles o familiares, y para salir pide un PIN. Si lo olvidas, hay que borrar los datos de la app.
+- **Pasar a la TV**: la TV enseña un QR; se escanea con el móvil y pasan claves, fuentes y lista. Va cifrado (AES-GCM) con una clave de un solo uso que solo está en el QR.
 - **Mi lista**: lo guardado y lo que dejaste a medias.
 - **Actualizar**: renueva catálogos y fichas, vuelve a leer los manifiestos de tus fuentes y busca una versión nueva. La APK se verifica con SHA-256 y Android siempre pide confirmación.
 - **Ajustes**: cinco temas, debrid, fuentes, idioma, calidad preferida, tamaño máximo, claves y caché.
@@ -150,6 +155,8 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - **OMDb** ([condiciones](https://www.omdbapi.com/legal.htm)). Los términos de la web limitan el uso a fines personales y no comerciales. No detallan la API por separado: si vas a distribuir la app, consúltales.
 - **Real-Debrid** ([condiciones](https://real-debrid.com/terms), [API](https://api.real-debrid.com/)). La cuenta es personal y no debe usarse desde varias IP a la vez. Su documentación pide no usar el token privado en aplicaciones públicas: por eso la app ofrece conectar con un código (OAuth) y es la opción preferible. Bloquea archivos señalados por derechos de autor.
 - **TorBox** ([web](https://torbox.app), [API](https://api-docs.torbox.app/)). Revisa sus condiciones, su política de privacidad y los límites de tu plan.
+- **OpenSubtitles**. Los subtítulos vienen de su addon público para Stremio y de los addons que añadas. Es un servicio de terceros sin garantía; revisa [sus condiciones](https://www.opensubtitles.org/en/disclaimer) antes de distribuir la app.
+- **BetterPosters** (btttr.cc). Servicio de terceros que genera los pósters con género y nota. Recibe el ID de IMDb de lo que aparece en pantalla y tu IP. Se apaga en Ajustes, «Aspecto». Si lo mantienes al distribuir, pide permiso a su autor.
 - **Contenido**. Descargar o ver obras protegidas sin permiso es ilegal en muchos países, y usar un servicio debrid no lo cambia. Quien añade una fuente responde de lo que reproduce. Quien distribuye la app con fuentes ya puestas, o la anuncia para ver contenido sin licencia, asume su propia responsabilidad.
 - **Tiendas**. Google Play revisa con severidad los clientes de torrents y las apps que se actualizan fuera de la tienda.
 - **Fuentes tipográficas**. Bungee y Barlow usan la SIL Open Font License; sus textos están en `docs/fuentes`.
@@ -160,6 +167,8 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - Comprobado en un emulador contra un TMDb y un addon **simulados** (`.github/workflows/prueba-visual.yml`): menú, fichas, fuentes, reproducción HLS, ajustes, idioma y manejo con teclas de mando.
 - **Real-Debrid**: escrito según su documentación oficial, pero no probado con una cuenta real. Dos puntos no están detallados allí: que los enlaces sigan el orden de los archivos seleccionados y la respuesta cuando la lista está vacía.
 - **TorBox**: escrito a partir de una referencia de terceros que resume su API y de una integración anterior. No probado con una cuenta real. `requestdl` exige la clave en la URL.
+- **Listos en TorBox**: `checkcached` y `add_only_if_cached` se tomaron de documentación de terceros. En Real-Debrid no se consulta: la app añade el torrent y, si no está listo en unos segundos, lo quita.
+- **OpenSubtitles y BetterPosters**: se comprobó en vivo el formato de una respuesta de cada uno, fuera de la app.
 - **Internet Archive**: se comprobó que su buscador devuelve el hash del torrent (`btih`). No se probó la descarga completa a través de un servicio debrid.
 - **Cloudstream**: los campos de `repo.json` y `plugins.json` se tomaron de su código fuente.
-- **Límites conocidos**: no lee subtítulos de los addons, y no descarga torrents en el propio equipo (hace falta un servicio debrid).
+- **Límites conocidos**: el perfil de niños depende de que TMDb tenga bien clasificado cada título, así que no sustituye a un adulto; y la app no descarga torrents en el propio equipo (hace falta un servicio debrid).

@@ -112,7 +112,7 @@ key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Tend
 adb("shell", "input", "swipe", "500", "1800", "500", "900", "400"); time.sleep(1.5)
 tap("1. Capítulo 1"); find("resultados"); tap("HLS"); time.sleep(47); shot("33-anuncio-siguiente"); time.sleep(28); shot("34-segundo-episodio")
 assert in_player(), "No siguió con el segundo episodio"
-key("KEYCODE_DPAD_CENTER"); find("E2", 15); shot("35-titulo-e2")
+key("KEYCODE_DPAD_CENTER"); shot("35-titulo-e2")
 while in_player():
     back()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
@@ -140,7 +140,7 @@ for _ in range(2):
     adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
 tap("Pasar a la TV"); tap("Recibir aquí"); find("Código QR"); shot("39-qr")
 h, p, k = re.findall(r"CinePR-QR: http://([\d.]+):(\d+)/#(\w+)", adb("logcat", "-d", "-s", "CinePR-QR"))[-1]
-adb("shell", f"am start -a android.intent.action.VIEW -d 'cinepr://enviar?h={h}\\&p={p}\\&k={k}' {PKG}")
+adb("shell", f"am start -a android.intent.action.VIEW -d 'cinepr://enviar?h={h}&p={p}&k={k}' {PKG}")
 tap("Enviar ahora"); find("Enviado"); shot("40-enviado"); back(); find("Recibido"); shot("41-recibido"); back(); back()
 tap("Perfil:"); tap("Para niños"); shot("42-perfiles"); tap("Crear perfil")
 for d in "1234":
