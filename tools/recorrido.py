@@ -61,7 +61,9 @@ def back():
     time.sleep(1.5)
 
 
-adb("install", "-r", APK)
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+time.sleep(20)
+print(adb("install", "-r", APK))
 adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
 adb("logcat", "-c")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
