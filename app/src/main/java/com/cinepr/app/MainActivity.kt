@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,11 +15,13 @@ import com.cinepr.app.ui.AppRoot
 import com.cinepr.app.ui.CineTheme
 import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalSettings
+import com.cinepr.app.ui.SteadyScroll
 import com.cinepr.core.Lang
 import com.cinepr.core.Network
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -36,7 +40,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) container.pendingLink.value = intent?.data
         setContent {
             val settings by container.settings.flow.collectAsStateWithLifecycle(container.initial)
-            CompositionLocalProvider(LocalContainer provides container, LocalSettings provides settings) {
+            CompositionLocalProvider(LocalContainer provides container, LocalSettings provides settings, LocalBringIntoViewSpec provides SteadyScroll) {
                 CineTheme(settings.theme) { AppRoot() }
             }
         }

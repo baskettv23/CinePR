@@ -120,10 +120,10 @@ fun Modifier.press(shape: Shape, enabled: Boolean = true, focusScale: Float = 1.
         focused -> focusScale
         else -> 1f
     }
-    val scale by animateFloatAsState(target, spring(dampingRatio = 0.6f, stiffness = 500f), label = "press")
+    val scale by animateFloatAsState(target, spring(dampingRatio = 1f, stiffness = 500f), label = "press")
     this
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .then(if (focused) Modifier.border(3.dp, LocalPalette.current.text, shape) else Modifier)
+        .border(3.dp, if (focused) LocalPalette.current.text else Color.Transparent, shape)
         .clip(shape)
         .clickable(source, null, enabled, label, Role.Button, onClick)
 }

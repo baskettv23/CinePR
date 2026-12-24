@@ -165,7 +165,21 @@ key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD
 key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha"); back(); back()
 find("SERIES")
 key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); back(); back(); find("SAGAS")
+
+
+def heights():
+    return {t: c[1] for t, c, _ in nodes() if t and "película" not in t}
+
+
+# Al moverse de lado en la misma fila la lista no se debe mover (solo crece el póster enfocado).
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); time.sleep(4); before = heights(); shot("45-tv-quieta-antes")
+for _ in range(4):
+    key("KEYCODE_DPAD_RIGHT"); time.sleep(1); now = heights()
+    moved = [t for t in before if abs(now.get(t, -999) - before[t]) > 4]
+    print("se movieron", moved, "de", len(before), flush=True)
+    assert len(before) > 5 and len(moved) <= 2, "La lista salta al cambiar de póster"
+shot("46-tv-quieta-despues")
+key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); back(); back(); find("SAGAS")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
 key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
