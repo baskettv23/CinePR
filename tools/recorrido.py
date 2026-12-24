@@ -168,7 +168,7 @@ key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Univ
 
 
 def heights():
-    return {t: c[1] for t, c, _ in nodes() if t and "película" not in t}
+    return {t: c[1] for t, c, _ in nodes() if t and "película" not in t and "vistas" not in t}
 
 
 # Al moverse de lado en la misma fila la lista no se debe mover (solo crece el póster enfocado).
