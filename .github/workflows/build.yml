@@ -100,7 +100,7 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: CinePR 1.0.${{ github.run_number }}
-          body: ${{ github.event.head_commit.message }}
+          body: ${{ github.event.head_commit.message || 'Nueva versión de CinePR' }}
           files: |
             CinePR.apk
             CinePR.apk.sha256
