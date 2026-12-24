@@ -52,6 +52,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
 - **Películas y Series**: tendencias, populares, mejor valoradas y estrenos, con filtro por género.
+- **Sagas**: más de 150 sagas con todas sus películas por orden de estreno, y buscador para cualquier otra. La lista de películas la mantiene TMDb, así que las nuevas entregas aparecen solas. Desde la ficha de una película se salta a su saga.
 - **Listas**: las listas de títulos de tus addons, una fila por lista. «Ver todo» abre la lista completa.
 - **Buscar**: por título, ID de IMDb (`tt0017136`), ID de TMDb (`tmdb:movie:19`, `tmdb:tv:1399`) o pegando un enlace de cualquiera de las dos webs.
 - **Ficha**: sinopsis, reparto, puntuaciones, temporadas y episodios. En una película, «Buscar fuentes»; en una serie, toca el episodio.

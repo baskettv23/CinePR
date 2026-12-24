@@ -26,6 +26,41 @@ class MetadataTest {
     }
 
     @Test
+    fun limpiaNombresDeSaga() {
+        assertEquals("Toy Story", SagaNames.clean("Toy Story - Colección"))
+        assertEquals("Insidious", SagaNames.clean("Insidious Collection"))
+        assertEquals("Alien", SagaNames.clean("Colección Alien"))
+        assertEquals("Star Trek: Alternate Reality", SagaNames.clean("Star Trek: Alternate Reality Collection"))
+    }
+
+    @Test
+    fun noConfundeSagasDeNombreCorto() {
+        fun hit(id: Int, n: String) = TmdbCollectionHit(id, n)
+        val hits = listOf(hit(1, "It Happened Collection"), hit(2, "It Collection"))
+        assertEquals(2, SagaNames.pick(hits, "It Collection")?.id)
+        assertEquals(null, SagaNames.pick(listOf(hit(3, "Scary Cars Collection")), "Cars Collection"))
+        assertEquals(4, SagaNames.pick(listOf(hit(4, "Fast and Furious Saga")), "The Fast and the Furious Collection")?.id)
+    }
+
+    @Test
+    fun ordenaLaSagaYMarcaLasNoEstrenadas() {
+        val movies = MetadataRepository.arrange(
+            listOf(TmdbItem(3, "C"), TmdbItem(2, "B", releaseDate = "2013-09-12"), TmdbItem(1, "A", releaseDate = "2010-09-14"), TmdbItem(2, "B"), TmdbItem(4, "D", releaseDate = "2027-08-01")),
+            today = "2026-12-24",
+        )
+        assertEquals(listOf(1, 2, 4, 3), movies.map { it.title.id })
+        assertEquals(listOf(true, true, false, false), movies.map { it.released })
+    }
+
+    @Test
+    fun catalogoDeSagasSinClavesRepetidas() {
+        val keys = SagaCatalog.all.map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+        assertTrue(keys.size > 150)
+        assertTrue(keys.none { it.isEmpty() })
+    }
+
+    @Test
     fun leeFichaConCamposNulos() {
         val d = Network.json.decodeFromString(
             TmdbDetail.serializer(),

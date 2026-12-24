@@ -33,6 +33,7 @@ def tmdb(path, q):
         d.update({
             "tagline": "Alguien tiene que quedarse", "runtime": 118 if kind == "movie" else None,
             "genres": [{"id": 1, "name": "Drama"}, {"id": 2, "name": "Misterio"}], "original_title": "High Tide",
+            "belongs_to_collection": {"id": 44, "name": "La marea - Colección"} if kind == "movie" else None,
             "external_ids": {"imdb_id": "tt0000100"},
             "credits": {"cast": [{"name": f"Actor {n}", "character": f"Papel {n}", "profile_path": f"/c{n}.jpg"} for n in range(8)]},
             "recommendations": {"results": [item(n, kind) for n in range(6)]},
@@ -45,6 +46,14 @@ def tmdb(path, q):
     if m := re.fullmatch(r"/find/tt(\d+)", path):
         n = int(m[1]) % 100
         return {"movie_results": [item(n, "movie")], "tv_results": [item(n, "tv")]}
+    if path == "/search/collection":
+        name = q["query"][0]
+        return {"results": [{"id": sum(map(ord, name)) % 9000 + 1, "name": name, "poster_path": f"/p{len(name)}.jpg", "backdrop_path": f"/b{len(name)}.jpg"}]}
+    if m := re.fullmatch(r"/collection/(\d+)", path):
+        n = int(m[1])
+        parts = [item(n % 12 + k, "movie") for k in range(6)]
+        parts[5]["release_date"] = ""
+        return {"id": n, "name": f"Saga {n} - Colección", "overview": "Seis noches, un mismo faro.", "poster_path": f"/p{n % 30}.jpg", "backdrop_path": f"/b{n % 30}.jpg", "parts": parts[::-1]}
     if path == "/configuration":
         return {"images": {}}
     kind = "tv" if "/tv" in path else "movie"

@@ -137,6 +137,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val stops = listOf(
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
         Stop(Routes.SHOWS, "Series", if (hasKey) tr("Temporadas y episodios", "Seasons and episodes") else noKey, shows.getOrNull(0)),
+        Stop(Routes.SAGAS, "Sagas", tr("Completas y en orden", "Complete and in order"), movies.getOrNull(2)),
         Stop(
             Routes.LISTS, tr("Listas", "Lists"),
             when (lists) {

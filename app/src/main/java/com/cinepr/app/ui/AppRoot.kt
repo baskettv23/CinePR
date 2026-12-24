@@ -39,6 +39,8 @@ import com.cinepr.app.ui.screens.ExploreScreen
 import com.cinepr.app.ui.screens.LibraryScreen
 import com.cinepr.app.ui.screens.ListScreen
 import com.cinepr.app.ui.screens.ListsScreen
+import com.cinepr.app.ui.screens.SagaScreen
+import com.cinepr.app.ui.screens.SagasScreen
 import com.cinepr.app.ui.screens.SearchScreen
 import com.cinepr.app.ui.screens.SettingsScreen
 import com.cinepr.app.ui.screens.SourcesScreen
@@ -56,6 +58,9 @@ object Routes {
     const val SHOWS = "shows"
     const val SEARCH = "search"
     const val LISTS = "lists"
+    const val SAGAS = "sagas"
+    fun saga(key: String) = "saga/$key"
+    fun saga(id: Int) = "saga/id:$id"
     const val LIBRARY = "library"
     const val SOURCES = "sources"
     const val VAULT = "vault"
@@ -103,6 +108,10 @@ fun AppRoot() {
             composable(Routes.WHEEL) { WheelScreen(go) { showUpdates = true } }
             composable(Routes.MOVIES) { ExploreScreen(MediaType.MOVIE, go, back, update) }
             composable(Routes.SHOWS) { ExploreScreen(MediaType.TV, go, back, update) }
+            composable(Routes.SAGAS) { SagasScreen(go, back, update) }
+            composable("saga/{key}", arguments = listOf(navArgument("key") { type = NavType.StringType })) { e ->
+                SagaScreen(e.arguments?.getString("key").orEmpty(), go, back)
+            }
             composable(Routes.LISTS) { ListsScreen(go, back, update) }
             composable(
                 "list?source={source}&type={type}&id={id}",

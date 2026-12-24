@@ -62,7 +62,7 @@ object Palettes {
         "flamboyan", "Flamboyán", "Flame tree",
         room = Color(0xFF0C2527), roomRaised = Color(0xFF173638), text = Color(0xFFF7EFDF), muted = Color(0xFFA3BAB6),
         paper = Color(0xFFF7E6C4), ink = Color(0xFF1B2B2B), accent = Color(0xFFFF5B3A), onAccent = Color(0xFF240700), second = Color(0xFFFFC247),
-        reel = listOf(0xFFFF5B3A, 0xFFFFC247, 0xFF3FB8A5, 0xFFF08CA0, 0xFF8CC26B, 0xFFE58A3C, 0xFF7FB4D6, 0xFFB79AD9).map { Color(it) },
+        reel = listOf(0xFFFF5B3A, 0xFFFFC247, 0xFF3FB8A5, 0xFFF08CA0, 0xFF8CC26B, 0xFFE58A3C, 0xFF7FB4D6, 0xFFB79AD9, 0xFFD9CF8A).map { Color(it) },
     )
 
     /** La bahía bioluminiscente: casi todo negro azulado, con luz propia. */
@@ -70,7 +70,7 @@ object Palettes {
         "bahia", "Bahía", "Bio bay",
         room = Color(0xFF07131F), roomRaised = Color(0xFF10263A), text = Color(0xFFE6F6FA), muted = Color(0xFF8FAABC),
         paper = Color(0xFFD9F2EF), ink = Color(0xFF0B2230), accent = Color(0xFF39E0CF), onAccent = Color(0xFF00201D), second = Color(0xFF8FB8FF),
-        reel = listOf(0xFF39E0CF, 0xFF6FA8FF, 0xFF9BE8A8, 0xFF5CC8F0, 0xFFB7A6FF, 0xFF4FD6A2, 0xFF8FD3FF, 0xFFD5F27B).map { Color(it) },
+        reel = listOf(0xFF39E0CF, 0xFF6FA8FF, 0xFF9BE8A8, 0xFF5CC8F0, 0xFFB7A6FF, 0xFF4FD6A2, 0xFF8FD3FF, 0xFFD5F27B, 0xFFF0B6E0).map { Color(it) },
     )
 
     /** Verde de coquí y hoja de yagrumo. */
@@ -78,7 +78,7 @@ object Palettes {
         "coqui", "Coquí", "Coquí",
         room = Color(0xFF14210F), roomRaised = Color(0xFF233419), text = Color(0xFFF1F5E4), muted = Color(0xFFA9B898),
         paper = Color(0xFFEFF0CF), ink = Color(0xFF1D2A12), accent = Color(0xFFB4E04A), onAccent = Color(0xFF172200), second = Color(0xFFF2A65A),
-        reel = listOf(0xFFB4E04A, 0xFFF2A65A, 0xFF7CCB8C, 0xFFE9D65A, 0xFF5FB59A, 0xFFE07A5F, 0xFFC9E58F, 0xFF8FB8D8).map { Color(it) },
+        reel = listOf(0xFFB4E04A, 0xFFF2A65A, 0xFF7CCB8C, 0xFFE9D65A, 0xFF5FB59A, 0xFFE07A5F, 0xFFC9E58F, 0xFF8FB8D8, 0xFFE3B0C0).map { Color(it) },
     )
 
     /** Tanda de la tarde: el único tema claro. */
@@ -86,7 +86,7 @@ object Palettes {
         "matine", "Matiné", "Matinee",
         room = Color(0xFFDDE8E4), roomRaised = Color(0xFFF3F8F5), text = Color(0xFF15302F), muted = Color(0xFF4E6765),
         paper = Color(0xFFFFFFFF), ink = Color(0xFF15302F), accent = Color(0xFFC7351A), onAccent = Color(0xFFFFFFFF), second = Color(0xFF0E7C74),
-        reel = listOf(0xFFF26B4E, 0xFFF3BC45, 0xFF45B3A4, 0xFFE98AA0, 0xFF8ABF69, 0xFFE8934A, 0xFF76AED2, 0xFFB195D6).map { Color(it) },
+        reel = listOf(0xFFF26B4E, 0xFFF3BC45, 0xFF45B3A4, 0xFFE98AA0, 0xFF8ABF69, 0xFFE8934A, 0xFF76AED2, 0xFFB195D6, 0xFFCFC47E).map { Color(it) },
         light = true,
     )
 
@@ -95,7 +95,7 @@ object Palettes {
         "apagon", "Apagón", "Blackout",
         room = Color(0xFF000000), roomRaised = Color(0xFF171717), text = Color(0xFFF5F5F5), muted = Color(0xFFA0A0A0),
         paper = Color(0xFFEDEDED), ink = Color(0xFF111111), accent = Color(0xFFFFD23F), onAccent = Color(0xFF1F1600), second = Color(0xFFFFFFFF),
-        reel = listOf(0xFFFFD23F, 0xFFE8E8E8, 0xFFFF9F6B, 0xFFB9D7EA, 0xFFD6E8A0, 0xFFF2B5C4, 0xFFC9C2F0, 0xFF9FE0CF).map { Color(it) },
+        reel = listOf(0xFFFFD23F, 0xFFE8E8E8, 0xFFFF9F6B, 0xFFB9D7EA, 0xFFD6E8A0, 0xFFF2B5C4, 0xFFC9C2F0, 0xFF9FE0CF, 0xFFE3CDB0).map { Color(it) },
     )
 
     val all = listOf(flamboyan, bahia, coqui, matine, apagon)

@@ -10,6 +10,11 @@ import com.cinepr.core.UserFacingException
 import com.cinepr.core.outcome
 import com.cinepr.core.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
@@ -31,6 +36,8 @@ data class TitleDetail(
     val cast: List<TmdbCast>,
     val seasons: List<TmdbSeasonSummary>,
     val similar: List<Title>,
+    /** Saga a la que pertenece la película, si TMDb la conoce. */
+    val saga: SagaHit? = null,
 )
 
 /** Valores que vienen de secrets.properties en tiempo de compilación (pueden estar vacíos). */
@@ -48,7 +55,8 @@ class MetadataRepository(
     private val tmdbClient = client.newBuilder()
         .addInterceptor { chain ->
             val key = tmdbKey()
-            val url = chain.request().url.newBuilder().setQueryParameter("language", Lang.tag)
+            val url = chain.request().url.newBuilder()
+            if (chain.request().url.queryParameter("language") == null) url.setQueryParameter("language", Lang.tag)
             val request = chain.request().newBuilder()
             // TMDb acepta la clave v3 en la URL o el token v4 (un JWT, empieza por "eyJ") en la cabecera.
             if (key.startsWith("eyJ")) request.header("Authorization", "Bearer $key") else url.setQueryParameter("api_key", key)
@@ -132,9 +140,53 @@ class MetadataRepository(
             genres = d.genres.map { it.name },
             cast = d.credits?.cast.orEmpty().take(15),
             seasons = d.seasons.filter { it.episodeCount > 0 }.sortedBy { if (it.number == 0) Int.MAX_VALUE else it.number },
+            saga = d.collection?.takeIf { it.id != 0 }?.let { SagaHit(it.id, SagaNames.clean(it.name), it.posterPath) },
             similar = d.recommendations?.results.orEmpty().filter { it.id != 0 }.map { it.toTitle(type) },
         )
     }
+
+    /** Evita lanzar decenas de peticiones a la vez cuando la portada de sagas entra en pantalla. */
+    private val sagaGate = Semaphore(8)
+
+    /** Saga del catálogo: une sus colecciones y extras, sin repetir y por fecha de estreno. */
+    suspend fun saga(def: SagaDef): Outcome<Saga> = tmdbCall {
+        val (found, extras) = coroutineScope {
+            val collections = def.collections.map { name -> async { sagaGate.withPermit { collectionByName(name) } } }
+            val movies = def.extras.map { extra -> async { sagaGate.withPermit { movieByName(extra) } } }
+            collections.awaitAll().filterNotNull() to movies.awaitAll().filterNotNull()
+        }
+        val main = found.firstOrNull()
+        val movies = arrange(found.flatMap { it.parts } + extras)
+        if (movies.isEmpty()) throw UserFacingException(tr("TMDb no tiene esta saga", "TMDb doesn't have this saga"))
+        Saga(
+            name = def.customName ?: main?.let { SagaNames.clean(it.name) } ?: def.fallbackName,
+            // La sinopsis de una colección no describe una saga formada por varias.
+            overview = if (found.size == 1) main?.overview.orEmpty() else "",
+            poster = main?.posterPath ?: movies.first().title.poster,
+            backdrop = main?.backdropPath ?: movies.firstNotNullOfOrNull { it.title.backdrop },
+            movies = movies,
+        )
+    }
+
+    suspend fun sagaById(id: Int): Outcome<Saga> = tmdbCall {
+        val c = tmdb.collection(id)
+        val movies = arrange(c.parts)
+        Saga(SagaNames.clean(c.name), c.overview, c.posterPath, c.backdropPath ?: movies.firstNotNullOfOrNull { it.title.backdrop }, movies)
+    }
+
+    suspend fun searchSagas(text: String): Outcome<List<SagaHit>> = tmdbCall {
+        tmdb.searchCollection(text.trim()).results.filter { it.id != 0 }.distinctBy { it.id }.map { SagaHit(it.id, SagaNames.clean(it.name), it.posterPath) }
+    }
+
+    private suspend fun collectionByName(name: String): TmdbCollection? {
+        val hit = SagaNames.pick(tmdb.searchCollection(name, "en-US").results, name)
+            ?: SagaNames.pick(tmdb.searchCollection(SagaNames.clean(name), "en-US").results, name)
+        return hit?.let { tmdb.collection(it.id) }
+    }
+
+    /** [spec] es "Título|año". */
+    private suspend fun movieByName(spec: String): TmdbItem? =
+        tmdb.searchMovie(spec.substringBefore('|'), spec.substringAfter('|')).results.firstOrNull()
 
     suspend fun season(id: Int, season: Int): Outcome<List<TmdbEpisode>> = tmdbCall { tmdb.season(id, season).episodes }
 
@@ -175,6 +227,13 @@ class MetadataRepository(
     }
 
     companion object {
+        /** Sin repetidas y por fecha. Las que no tienen fecha están anunciadas y van al final. */
+        internal fun arrange(parts: List<TmdbItem>, today: String = LocalDateText.today()): List<SagaMovie> =
+            parts.filter { it.id != 0 }
+                .distinctBy { it.id }
+                .sortedBy { it.releaseDate?.ifBlank { null } ?: "9999" }
+                .map { SagaMovie(it.toTitle(MediaType.MOVIE), it.releaseDate?.ifBlank { null }?.let { d -> d <= today } ?: false) }
+
         internal fun discoverQuery(type: MediaType, catalog: Catalog, genre: Int?, page: Int, today: String): Map<String, String> = buildMap {
             put("page", page.toString())
             put("include_adult", "false")

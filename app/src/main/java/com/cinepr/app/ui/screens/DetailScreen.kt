@@ -256,6 +256,9 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
                     style = ButtonStyle.QUIET,
                 ) { container.library.toggleSaved(d.title) }
             }
+            d.saga?.let { saga ->
+                CineButton(tr("Saga completa: ${saga.name}", "Full saga: ${saga.name}"), style = ButtonStyle.QUIET) { go(Routes.saga(saga.id)) }
+            }
             ScoreTicket(d, extra)
         }
     }

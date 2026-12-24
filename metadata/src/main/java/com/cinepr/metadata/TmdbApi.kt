@@ -81,6 +81,28 @@ data class TmdbDetail(
     val credits: TmdbCredits? = null,
     @SerialName("external_ids") val externalIds: TmdbExternalIds? = null,
     val recommendations: TmdbPage? = null,
+    @SerialName("belongs_to_collection") val collection: TmdbCollectionHit? = null,
+)
+
+@Serializable
+data class TmdbCollectionHit(
+    val id: Int = 0,
+    val name: String = "",
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+)
+
+@Serializable
+data class TmdbCollectionPage(val results: List<TmdbCollectionHit> = emptyList())
+
+@Serializable
+data class TmdbCollection(
+    val id: Int = 0,
+    val name: String = "",
+    val overview: String = "",
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    val parts: List<TmdbItem> = emptyList(),
 )
 
 @Serializable
@@ -115,6 +137,16 @@ interface TmdbApi {
 
     @GET("search/multi")
     suspend fun search(@Query("query") query: String, @Query("page") page: Int, @Query("include_adult") adult: Boolean = false): TmdbPage
+
+    /** [language] null = el de la app. Los nombres del catálogo de sagas están en inglés y se buscan así. */
+    @GET("search/collection")
+    suspend fun searchCollection(@Query("query") query: String, @Query("language") language: String? = null): TmdbCollectionPage
+
+    @GET("collection/{id}")
+    suspend fun collection(@Path("id") id: Int): TmdbCollection
+
+    @GET("search/movie")
+    suspend fun searchMovie(@Query("query") query: String, @Query("year") year: String): TmdbPage
 
     @GET("find/{id}")
     suspend fun find(@Path("id") imdbId: String, @Query("external_source") source: String = "imdb_id"): TmdbFind
