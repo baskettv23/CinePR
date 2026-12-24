@@ -6,6 +6,9 @@ on:
   push:
     branches: [ 'prueba/**' ]
 
+permissions:
+  contents: write
+
 jobs:
   emulador:
     runs-on: ubuntu-latest
@@ -49,3 +52,14 @@ jobs:
         with:
           name: capturas
           path: capturas
+      # Rama aparte y sin historia, para poder ver las capturas sin descargar el artefacto.
+      - name: Dejar las capturas en la rama "capturas"
+        if: always()
+        run: |
+          cd capturas
+          for f in *.png; do ffmpeg -loglevel error -y -i "$f" -vf "scale='min(1280,iw/1.5)':-2" "${f%.png}.jpg"; done
+          rm -f *.png
+          git init -q -b capturas
+          git add *.jpg
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" capturas
