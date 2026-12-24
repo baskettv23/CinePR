@@ -155,6 +155,13 @@ class SourcesTest {
     }
 
     @Test
+    fun reconoceElLatinoPorSuEmoji() {
+        assertTrue("Latino" in StreamParser.tags("Pelicula.1080p.mkv\n💾 1.6 GB 🔎 StremThru\n💃🏻"))
+        assertTrue("Latino" in StreamParser.tags("Pelicula.1080p.mkv\n🇲🇽"))
+        assertFalse("Latino" in StreamParser.tags("Pelicula.1080p.mkv\n🇪🇸"))
+    }
+
+    @Test
     fun noConfundeAnioConCalidad() {
         assertEquals(0, StreamParser.quality("Pelicula 1927"))
         assertEquals(2160, StreamParser.quality("Show 4K HDR"))

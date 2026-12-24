@@ -40,7 +40,8 @@ object StreamParser {
         val t = text.lowercase()
         fun has(p: String) = Regex(p).containsMatchIn(t)
         return buildList {
-            if ("🇲🇽" in text || has("""\blatino\b|\blat\b|latam|es-la""")) add("Latino")
+            // Torrentio marca el latino con 🇲🇽 y Comet con 💃.
+            if ("🇲🇽" in text || "💃" in text || has("""\blatino\b|\blat\b|latam|es-la""")) add("Latino")
             if ("🇪🇸" in text || has("""castellano|\bspanish\b|español|\bspa\b""")) add("Español")
             if (has("""\bdual\b|\bmulti\b""")) add("Dual")
             if (has("""\bdv\b|dolby\s*vision|\bdovi\b""")) add("Dolby Vision")
