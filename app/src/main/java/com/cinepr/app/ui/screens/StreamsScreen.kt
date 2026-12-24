@@ -148,8 +148,8 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
 
     val all = remember(state.batches) { state.batches.flatMap { it.items } }
     val qualities = remember(all) { all.map { it.quality }.distinct().sortedDescending() }
-    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb) {
-        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality)
+    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language) {
+        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language)
     }
     val d = state.detail
     val label = d?.title?.name.orEmpty() + if (season != null) " T$season E$episode" else ""

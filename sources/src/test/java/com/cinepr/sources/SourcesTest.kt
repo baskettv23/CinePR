@@ -116,6 +116,18 @@ class SourcesTest {
     }
 
     @Test
+    fun enRecomendadoElLatinoVaPrimero() {
+        val en = StreamItem("S", 0, "en", quality = 1080, seeds = 99, infoHash = "a", magnet = "magnet:?x")
+        val es = en.copy(title = "es", infoHash = "b", quality = 720, seeds = 3, tags = listOf("Español"))
+        val la = es.copy(title = "la", infoHash = "c", quality = 480, tags = listOf("Latino"))
+        val list = listOf(en, es, la)
+        assertEquals("la", StreamRanker.arrange(list, StreamSort.BEST, 1080, language = "es-MX").first().title)
+        assertEquals("es", StreamRanker.arrange(list, StreamSort.BEST, 1080, language = "es-ES").first().title)
+        assertEquals("en", StreamRanker.arrange(list, StreamSort.BEST, 1080, language = "en-US").first().title)
+        assertEquals("en", StreamRanker.arrange(list, StreamSort.SEEDS, 1080, language = "es-MX").first().title)
+    }
+
+    @Test
     fun noConfundeAnioConCalidad() {
         assertEquals(0, StreamParser.quality("Pelicula 1927"))
         assertEquals(2160, StreamParser.quality("Show 4K HDR"))

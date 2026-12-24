@@ -71,19 +71,21 @@ object StreamRanker {
         preferredQuality: Int,
         maxSizeGb: Int = 0,
         onlyQuality: Int? = null,
+        /** Idioma de la app ("es-MX", "es-ES"…); en "Recomendado" sus resultados van primero. */
+        language: String = "",
     ): List<StreamItem> {
         val maxBytes = if (maxSizeGb > 0) maxSizeGb * (1L shl 30) else Long.MAX_VALUE
         return items
             .asSequence()
             .filter { (it.sizeBytes ?: 0) <= maxBytes }
             .filter { onlyQuality == null || it.quality == onlyQuality }
-            .sortedWith(comparator(sort, preferredQuality))
+            .sortedWith(comparator(sort, preferredQuality, language))
             .distinctBy { it.key }
             .toList()
     }
 
-    private fun comparator(sort: StreamSort, preferred: Int): Comparator<StreamItem> {
-        val best = compareByDescending<StreamItem> { score(it, preferred) }
+    private fun comparator(sort: StreamSort, preferred: Int, language: String): Comparator<StreamItem> {
+        val best = compareByDescending<StreamItem> { score(it, preferred) + languageBonus(it, language) }
             .thenByDescending { it.seeds ?: 0 }
             .thenBy { it.sourcePriority }
         return when (sort) {
@@ -93,6 +95,13 @@ object StreamRanker {
             StreamSort.SEEDS -> compareByDescending<StreamItem> { it.seeds ?: -1 }.then(best)
             StreamSort.SOURCE -> compareBy<StreamItem> { it.sourcePriority }.then(best)
         }
+    }
+
+    /** El idioma pesa más que la calidad: antes 720p en latino que 4K en inglés. */
+    internal fun languageBonus(item: StreamItem, language: String): Int = when (language) {
+        "es-MX" -> if ("Latino" in item.tags) 2000 else if ("Español" in item.tags) 300 else if ("Dual" in item.tags) 200 else 0
+        "es-ES" -> if ("Español" in item.tags) 2000 else if ("Latino" in item.tags) 300 else if ("Dual" in item.tags) 200 else 0
+        else -> 0
     }
 
     /** Premia la calidad preferida y, si no la hay, la más cercana; pasarse penaliza más que quedarse corto. */
