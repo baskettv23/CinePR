@@ -72,6 +72,10 @@ class Updater(
             Network.getText(http, "https://api.github.com/repos/$repository/releases/latest", headers)
         } catch (e: UserFacingException) {
             if (e.message == httpMessage(404)) throw UserFacingException(tr("Todavía no hay versiones publicadas", "No versions published yet"))
+            // GitHub permite 60 consultas por hora y dirección IP sin identificarse; al pasarse responde 403 o 429.
+            if (e.message == httpMessage(403) || e.message == httpMessage(429)) {
+                throw UserFacingException(tr("GitHub limitó las consultas por ahora. Prueba dentro de una hora", "GitHub is limiting requests for now. Try again in an hour"))
+            }
             throw e
         }
         val release = Network.json.decodeFromString(GhRelease.serializer(), text)

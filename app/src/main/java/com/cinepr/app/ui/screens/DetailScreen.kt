@@ -27,14 +27,20 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -202,6 +208,10 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
     val p = LocalPalette.current
     val container = LocalContainer.current
     val wide = isWide()
+    // Con mando, la ficha se abre sobre su acción principal y no sobre "Volver".
+    val first = remember { FocusRequester() }
+    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    LaunchedEffect(Unit) { if (keys) runCatching { first.requestFocus() } }
     Box {
         AsyncImage(
             backdrop(d.title.backdrop), null,
@@ -210,13 +220,13 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
         )
         Box(Modifier.fillMaxWidth().height(if (wide) 341.dp else 251.dp).background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to p.room)))
         Column(
-            Modifier.padding(top = if (wide) 170.dp else 150.dp, start = side, end = side),
+            Modifier.padding(top = if (wide) 72.dp else 150.dp, start = side, end = side),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
                 AsyncImage(
                     poster(d.title.poster), null,
-                    Modifier.width(if (wide) 180.dp else 112.dp).height(if (wide) 270.dp else 168.dp)
+                    Modifier.width(if (wide) 150.dp else 112.dp).height(if (wide) 225.dp else 168.dp)
                         .graphicsLayer { rotationZ = -3f }
                         .clip(RoundedCornerShape(8.dp)).background(p.roomRaised),
                     contentScale = ContentScale.Crop,
@@ -235,12 +245,13 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, side: androi
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (d.title.type == MediaType.MOVIE) {
-                    CineButton(tr("Buscar fuentes", "Find sources"), icon = Icons.Filled.PlayArrow) {
+                    CineButton(tr("Buscar fuentes", "Find sources"), Modifier.focusRequester(first), icon = Icons.Filled.PlayArrow) {
                         go(Routes.streams(d.title.type, d.title.id, null, null))
                     }
                 }
                 CineButton(
                     if (saved) tr("En mi lista", "In my list") else tr("Guardar", "Save"),
+                    if (d.title.type == MediaType.TV) Modifier.focusRequester(first) else Modifier,
                     icon = if (saved) Icons.Filled.Check else Icons.Filled.Add,
                     style = ButtonStyle.QUIET,
                 ) { container.library.toggleSaved(d.title) }

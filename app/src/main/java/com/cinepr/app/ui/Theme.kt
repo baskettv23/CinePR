@@ -47,6 +47,13 @@ data class Palette(
     val light: Boolean = false,
 ) {
     val name: String get() = tr(nameEs, nameEn)
+
+    /** Lo elegido: papel sobre sala oscura y, en el tema claro, tinta sobre papel. */
+    val pick: Color get() = if (light) ink else paper
+    val onPick: Color get() = if (light) paper else ink
+
+    /** Relleno discreto que se distingue tanto sobre la sala como dentro de un panel. */
+    val quiet: Color get() = text.copy(alpha = 0.1f)
 }
 
 object Palettes {

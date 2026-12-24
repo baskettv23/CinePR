@@ -3,6 +3,7 @@ package com.cinepr.app.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -163,6 +164,7 @@ private fun ThemeTicket(t: Palette, selected: Boolean, onClick: () -> Unit) {
             .press(shape, onClick = onClick)
             .semantics { contentDescription = t.name + if (selected) tr(", elegido", ", selected") else "" }
             .background(t.paper)
+            .border(1.dp, LocalPalette.current.muted.copy(alpha = 0.5f), shape)
             .perforation(0.66f, t.ink.copy(alpha = 0.5f), 18.dp),
     ) {
         Box(Modifier.fillMaxWidth().weight(0.66f).background(t.room), contentAlignment = Alignment.Center) {

@@ -140,8 +140,8 @@ fun CineButton(
     val p = LocalPalette.current
     val (bg, fg) = when (style) {
         ButtonStyle.MAIN -> p.accent to p.onAccent
-        ButtonStyle.PAPER -> p.paper to p.ink
-        ButtonStyle.QUIET -> p.roomRaised to p.text
+        ButtonStyle.PAPER -> p.pick to p.onPick
+        ButtonStyle.QUIET -> p.quiet to p.text
     }
     Row(
         modifier
@@ -178,12 +178,12 @@ fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onCli
     Box(
         modifier
             .press(ButtonShape, onClick = onClick)
-            .background(if (selected) p.paper else p.roomRaised)
+            .background(if (selected) p.pick else p.quiet)
             .semantics { this.contentDescription = if (selected) text + tr(", elegido", ", selected") else text }
             .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = Type.strong, color = if (selected) p.ink else p.text, maxLines = 1) }
+    ) { Text(text, style = Type.strong, color = if (selected) p.onPick else p.text, maxLines = 1) }
 }
 
 @Composable
@@ -281,7 +281,7 @@ fun ScreenHeader(title: String, onBack: () -> Unit, actions: @Composable () -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButtonBox(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver", "Back"), onClick = onBack)
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(10.dp))
         Text(title, style = Type.title, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         actions()
     }
