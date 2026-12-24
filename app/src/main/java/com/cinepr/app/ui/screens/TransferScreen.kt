@@ -45,6 +45,7 @@ import com.cinepr.app.ui.LocalPalette
 import com.cinepr.app.ui.Notice
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.Type
+import com.cinepr.core.Network
 import com.cinepr.core.Outcome
 import com.cinepr.core.TransferData
 import com.cinepr.core.tr
@@ -53,6 +54,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 
 class ReceiveViewModel(container: AppContainer) : ViewModel() {
     private val _received = MutableStateFlow<TransferData?>(null)
@@ -75,7 +77,8 @@ class ReceiveViewModel(container: AppContainer) : ViewModel() {
 private fun summary(d: TransferData): String {
     // Real-Debrid guarda varias claves internas; para el usuario es una sola.
     val keys = d.keys.keys.count { !it.startsWith("rd_") } + if (d.keys.keys.any { it.startsWith("rd_") }) 1 else 0
-    return tr("Claves: $keys. Guardadas: ${d.library.saved.size}. A medias: ${d.library.watching.size}.", "Keys: $keys. Saved: ${d.library.saved.size}. In progress: ${d.library.watching.size}.")
+    val sources = (runCatching { Network.json.parseToJsonElement(d.sources) }.getOrNull() as? JsonArray)?.size ?: 0
+    return tr("Claves: $keys. Fuentes: $sources. Guardadas: ${d.library.saved.size}. A medias: ${d.library.watching.size}.", "Keys: $keys. Sources: $sources. Saved: ${d.library.saved.size}. In progress: ${d.library.watching.size}.")
 }
 
 /** En la TV: enseña un QR y espera a que el móvil envíe sus datos. */

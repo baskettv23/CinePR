@@ -65,6 +65,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -190,8 +192,9 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!hasKey && !kids) CineButton(tr("Traer del móvil", "From phone"), style = ButtonStyle.QUIET) { go(Routes.RECEIVE) }
+                val label = tr("Perfil: ${profiles.current.name}", "Profile: ${profiles.current.name}")
                 Box(
-                    Modifier.press(CircleShape, label = tr("Perfil: ${profiles.current.name}", "Profile: ${profiles.current.name}")) { go(Routes.PROFILES) }.padding(4.dp),
+                    Modifier.press(CircleShape) { go(Routes.PROFILES) }.semantics { contentDescription = label }.padding(4.dp),
                 ) { ProfileBadge(profiles.current, 36) }
                 if (!kids) CineButton(tr("Actualizar", "Update"), icon = Icons.Filled.Refresh, style = ButtonStyle.QUIET, onClick = onUpdate)
             }
