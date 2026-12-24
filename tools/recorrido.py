@@ -105,7 +105,13 @@ def in_player():
 assert in_player(), "El reproductor se cerró tras el enlace roto"
 while in_player():
     back()
-back()
+time.sleep(2)
+# Según lo que tarde en cerrarse el vídeo, queda en los resultados, en la ficha o en la lista.
+if any("resultados" in t for t, _, _ in nodes()):
+    back()
+elif not any("Buscar fuentes" in t for t, _, _ in nodes()):
+    tap("La marea alta")
+find("Buscar fuentes")
 adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5)
 tap("Actor 0"); find("títulos"); time.sleep(2); shot("32-actor"); back(); back()
 # Serie: al acabar el primer episodio debe empezar solo el segundo.
