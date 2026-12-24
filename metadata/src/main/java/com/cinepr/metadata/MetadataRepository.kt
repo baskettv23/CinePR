@@ -68,7 +68,7 @@ class MetadataRepository(
     private fun tmdbKey() = secure.get(SecureStore.Keys.TMDB) ?: buildKeys.tmdb
     private fun omdbKey() = secure.get(SecureStore.Keys.OMDB) ?: buildKeys.omdb
 
-    fun image(path: String?, size: String): String? = path?.let { "$imageBaseUrl$size$it" }
+    fun image(path: String?, size: String): String? = path?.let { if (it.startsWith("http")) it else "$imageBaseUrl$size$it" }
 
     suspend fun validateTmdb(): Outcome<Unit> = tmdbCall { tmdb.configuration(); Unit }
 
@@ -112,6 +112,13 @@ class MetadataRepository(
                 )
             }
         }
+    }
+
+    /** Pasa el ID de un addon ("tt…", "tmdb:123") al de TMDb, que es el que usa la app. */
+    suspend fun tmdbId(type: MediaType, addonId: String): Outcome<Int> = tmdbCall {
+        val direct = addonId.takeIf { it.startsWith("tmdb:") }?.substringAfterLast(':')?.toIntOrNull()
+        direct ?: tmdb.find(addonId).let { if (type == MediaType.MOVIE) it.movies else it.shows }.firstOrNull()?.id
+            ?: throw UserFacingException(tr("TMDb todavía no tiene la ficha de este título", "TMDb doesn't have this title yet"))
     }
 
     suspend fun detail(type: MediaType, id: Int): Outcome<TitleDetail> = tmdbCall {

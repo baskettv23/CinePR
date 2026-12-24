@@ -128,6 +128,33 @@ class SourcesTest {
     }
 
     @Test
+    fun leeListasDeAddon() {
+        val s = detect("""{"id":"b","name":"B","resources":["catalog","meta"],"catalogs":[
+            {"type":"movie","id":"tmdb-latest","name":"Latest Movies","extra":[{"name":"skip","isRequired":false}]},
+            {"type":"movie","id":"bp-search","name":"B","extra":[{"name":"search","isRequired":true}]},
+            {"type":"channel","id":"tv","name":"TV"}]}""")
+        assertFalse(s.canPlay)
+        val c = s.catalogs.single()
+        assertTrue(c.hasSkip)
+        assertEquals("Estrenos: películas", c.displayName)
+        assertEquals("https://x.org/abc/catalog/movie/tmdb-latest/skip=20.json", AddonProtocol.catalogUrl(s, c, 20))
+        val items = AddonProtocol.parseCatalog(
+            """{"metas":[{"id":"tt1","type":"movie","name":"Uno","releaseInfo":"2026","poster":"https://x.org/p.png?lang=es-MX","imdbRating":"8.6"},
+               {"id":"tmdb:5","name":"Dos","imdbRating":7.1},{"id":"kitsu:3","name":"No"}]}""",
+            MediaType.MOVIE,
+        )
+        assertEquals(listOf("tt1", "tmdb:5"), items.map { it.id })
+        assertEquals(8.6, items[0].rating, 0.001)
+    }
+
+    @Test
+    fun traduceSoloNombresConocidos() {
+        assertEquals("Las 25 de hoy: anime", CatalogNames.spanish("Top 25 Anime"))
+        assertEquals("Mejor valoradas", CatalogNames.spanish("Top Rated"))
+        assertEquals("Noir de los 40", CatalogNames.spanish("Noir de los 40"))
+    }
+
+    @Test
     fun noConfundeAnioConCalidad() {
         assertEquals(0, StreamParser.quality("Pelicula 1927"))
         assertEquals(2160, StreamParser.quality("Show 4K HDR"))

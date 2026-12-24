@@ -1,5 +1,6 @@
 package com.cinepr.app.ui
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
@@ -36,6 +37,8 @@ import com.cinepr.app.AppContainer
 import com.cinepr.app.ui.screens.DetailScreen
 import com.cinepr.app.ui.screens.ExploreScreen
 import com.cinepr.app.ui.screens.LibraryScreen
+import com.cinepr.app.ui.screens.ListScreen
+import com.cinepr.app.ui.screens.ListsScreen
 import com.cinepr.app.ui.screens.SearchScreen
 import com.cinepr.app.ui.screens.SettingsScreen
 import com.cinepr.app.ui.screens.SourcesScreen
@@ -52,11 +55,14 @@ object Routes {
     const val MOVIES = "movies"
     const val SHOWS = "shows"
     const val SEARCH = "search"
+    const val LISTS = "lists"
     const val LIBRARY = "library"
     const val SOURCES = "sources"
     const val VAULT = "vault"
     const val SETTINGS = "settings"
     fun settings(section: String) = "settings?section=$section"
+    fun list(source: String, type: String, id: String) = "list?source=${Uri.encode(source)}&type=$type&id=${Uri.encode(id)}"
+    fun detail(type: MediaType, id: Int) = "detail/${type.name}/$id"
     fun detail(t: Title) = "detail/${t.type.name}/${t.id}"
     fun streams(type: MediaType, id: Int, season: Int?, episode: Int?) = "streams/${type.name}/$id?s=${season ?: -1}&e=${episode ?: -1}"
 }
@@ -97,6 +103,14 @@ fun AppRoot() {
             composable(Routes.WHEEL) { WheelScreen(go) { showUpdates = true } }
             composable(Routes.MOVIES) { ExploreScreen(MediaType.MOVIE, go, back, update) }
             composable(Routes.SHOWS) { ExploreScreen(MediaType.TV, go, back, update) }
+            composable(Routes.LISTS) { ListsScreen(go, back, update) }
+            composable(
+                "list?source={source}&type={type}&id={id}",
+                arguments = listOf("source", "type", "id").map { navArgument(it) { type = NavType.StringType; defaultValue = "" } },
+            ) { e ->
+                val a = e.arguments
+                ListScreen(a?.getString("source").orEmpty(), a?.getString("type").orEmpty(), a?.getString("id").orEmpty(), go, back)
+            }
             composable(Routes.SEARCH) { SearchScreen(go, back) }
             composable(Routes.LIBRARY) { LibraryScreen(go, back) }
             composable(Routes.SOURCES) { SourcesScreen(back, update) }

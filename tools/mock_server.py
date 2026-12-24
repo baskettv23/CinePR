@@ -42,6 +42,9 @@ def tmdb(path, q):
         return d
     if path.startswith("/genre/"):
         return {"genres": [{"id": n, "name": g} for n, g in enumerate(["Acción", "Comedia", "Drama", "Misterio", "Terror"], 1)]}
+    if m := re.fullmatch(r"/find/tt(\d+)", path):
+        n = int(m[1]) % 100
+        return {"movie_results": [item(n, "movie")], "tv_results": [item(n, "tv")]}
     if path == "/configuration":
         return {"images": {}}
     kind = "tv" if "/tv" in path else "movie"
@@ -62,6 +65,18 @@ def picture(name):
     return out.getvalue()
 
 
+CATALOGS = [{"type": t, "id": i, "name": n, "extra": [{"name": "skip"}]} for t, i, n in [
+    ("movie", "latest", "Latest Movies"), ("series", "today", "Top 25 Series"), ("movie", "faros", "Cine de faros")]]
+CATALOGS.append({"type": "movie", "id": "buscar", "name": "Buscar", "extra": [{"name": "search", "isRequired": True}]})
+
+
+def catalog(path):
+    m = re.search(r"skip=(\d+)", path)
+    skip = int(m[1]) if m else 0
+    return {"metas": [{"id": f"tt{9000 + n}", "type": "movie", "name": NAMES[n % len(NAMES)], "releaseInfo": "2026", "imdbRating": "7.4",
+                       "poster": f"http://10.0.2.2:{PORT}/img/w342/l{n}.jpg"} for n in range(skip, min(skip + 20, 45))]}
+
+
 def streams():
     host = f"http://10.0.2.2:{PORT}"
     out = [{"name": "Prueba\n1080p", "title": "La.marea.alta.1080p.HLS.Latino\n💾 1.4 GB", "url": f"{host}/video/v.m3u8"}]
@@ -79,8 +94,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
         if u.path == "/addon/manifest.json":
             m = {"id": "pr.prueba", "name": "Addon de prueba", "version": "1.0.0", "description": "Resultados inventados para la prueba automática.",
-                 "resources": ["stream"], "types": ["movie", "series"], "idPrefixes": ["tt"]}
+                 "resources": ["stream", "catalog"], "catalogs": CATALOGS, "types": ["movie", "series"], "idPrefixes": ["tt"]}
             return self.reply(json.dumps(m).encode(), "application/json")
+        if u.path.startswith("/addon/catalog/"):
+            return self.reply(json.dumps(catalog(u.path)).encode(), "application/json")
         if u.path.startswith("/addon/stream/"):
             return self.reply(json.dumps(streams()).encode(), "application/json")
         if u.path.startswith("/video/"):

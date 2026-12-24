@@ -52,6 +52,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
 - **Películas y Series**: tendencias, populares, mejor valoradas y estrenos, con filtro por género.
+- **Listas**: las listas de títulos de tus addons, una fila por lista. «Ver todo» abre la lista completa.
 - **Buscar**: por título, ID de IMDb (`tt0017136`), ID de TMDb (`tmdb:movie:19`, `tmdb:tv:1399`) o pegando un enlace de cualquiera de las dos webs.
 - **Ficha**: sinopsis, reparto, puntuaciones, temporadas y episodios. En una película, «Buscar fuentes»; en una serie, toca el episodio.
 - **Resultados**: calidad, tamaño, seeds y fuente. Se ordenan por recomendado, calidad, tamaño, seeds o fuente, y se filtran por calidad.
@@ -65,7 +66,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 
 | Tipo | Qué se pega | Qué hace CinePR |
 |---|---|---|
-| Addon (protocolo de Stremio) | `https://…/manifest.json` o `stremio://…` | Consulta sus streams: HTTP, HLS y torrents |
+| Addon (protocolo de Stremio) | `https://…/manifest.json` o `stremio://…` | Consulta sus streams (HTTP, HLS y torrents) y muestra sus catálogos en Listas |
 | Plugin de CinePR | Un JSON con el formato de [docs/PLUGINS.md](docs/PLUGINS.md) | Consulta la API que describe |
 | Repositorio de Cloudstream | `repo.json` o `cloudstreamrepo://…` | Muestra sus extensiones, **sin ejecutarlas** |
 
@@ -160,4 +161,4 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - **TorBox**: escrito a partir de una referencia de terceros que resume su API y de una integración anterior. No probado con una cuenta real. `requestdl` exige la clave en la URL.
 - **Internet Archive**: se comprobó que su buscador devuelve el hash del torrent (`btih`). No se probó la descarga completa a través de un servicio debrid.
 - **Cloudstream**: los campos de `repo.json` y `plugins.json` se tomaron de su código fuente.
-- **Límites conocidos**: no lee catálogos ni subtítulos de los addons, y no descarga torrents en el propio equipo (hace falta un servicio debrid).
+- **Límites conocidos**: no lee subtítulos de los addons, y no descarga torrents en el propio equipo (hace falta un servicio debrid).

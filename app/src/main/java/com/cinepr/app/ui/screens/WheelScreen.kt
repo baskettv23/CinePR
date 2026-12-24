@@ -127,7 +127,8 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val library by container.library.data.collectAsStateWithLifecycle()
     val sources by container.sources.sources.collectAsStateWithLifecycle()
 
-    val active = sources.count { it.enabled && it.canPlay }
+    val active = sources.count { it.enabled && it.isUseful }
+    val lists = sources.filter { it.enabled }.sumOf { it.catalogs.size }
     val services = container.debrid.configured()
     val movies = art[MediaType.MOVIE].orEmpty()
     val shows = art[MediaType.TV].orEmpty()
@@ -136,6 +137,15 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val stops = listOf(
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
         Stop(Routes.SHOWS, "Series", if (hasKey) tr("Temporadas y episodios", "Seasons and episodes") else noKey, shows.getOrNull(0)),
+        Stop(
+            Routes.LISTS, tr("Listas", "Lists"),
+            when (lists) {
+                0 -> tr("De tus addons", "From your addons")
+                1 -> tr("1 lista", "1 list")
+                else -> tr("$lists listas", "$lists lists")
+            },
+            shows.getOrNull(1),
+        ),
         Stop(Routes.SEARCH, tr("Buscar", "Search"), tr("Por título, IMDb o TMDb", "By title, IMDb or TMDb"), movies.getOrNull(1)),
         Stop(
             Routes.LIBRARY, tr("Mi lista", "My list"),
@@ -177,7 +187,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
 
 @Composable
 private fun Wheel(stops: List<Stop>, modifier: Modifier, onOpen: (Stop) -> Unit) {
-    // Muchas páginas virtuales sobre siete reales: la rueda gira sin fin en ambos sentidos.
+    // Muchas páginas virtuales sobre unas pocas reales: la rueda gira sin fin en ambos sentidos.
     val loops = 400
     val pager = rememberPagerState(initialPage = stops.size * loops / 2) { stops.size * loops }
     val scope = rememberCoroutineScope()

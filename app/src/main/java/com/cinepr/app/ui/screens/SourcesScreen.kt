@@ -146,7 +146,7 @@ private fun SourceCard(s: SourceConfig, onToggle: (Boolean) -> Unit, onUp: (() -
                 Text(s.name, style = Type.section, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOf(s.kind.label, s.version, s.host).filter { it.isNotBlank() }.joinToString(", "), style = Type.small, color = p.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (s.canPlay) {
+            if (s.isUseful) {
                 Switch(
                     s.enabled, onToggle,
                     Modifier.semantics { contentDescription = s.name },
@@ -162,7 +162,11 @@ private fun SourceCard(s: SourceConfig, onToggle: (Boolean) -> Unit, onUp: (() -
                 "Repositorio con ${s.extensions.size} extensiones. CinePR muestra la lista, pero no ejecuta archivos .cs3.",
                 "Repository with ${s.extensions.size} extensions. CinePR shows the list but doesn't run .cs3 files.",
             )
-            !s.hasStreams -> tr("Este addon no ofrece vídeos, así que no se consulta.", "This addon offers no videos, so it isn't queried.")
+            !s.hasStreams && s.catalogs.isNotEmpty() -> tr(
+                "Sus ${s.catalogs.size} listas están en Listas. No ofrece vídeos.",
+                "Its ${s.catalogs.size} lists are under Lists. It offers no videos.",
+            )
+            !s.hasStreams -> tr("Este addon no ofrece vídeos ni listas, así que no se usa.", "This addon offers no videos or lists, so it isn't used.")
             else -> s.description
         }
         if (note.isNotBlank()) Text(note, style = Type.small, color = p.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -175,7 +179,7 @@ private fun SourceCard(s: SourceConfig, onToggle: (Boolean) -> Unit, onUp: (() -
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (s.canPlay) {
+            if (s.isUseful) {
                 IconButtonBox(Icons.Filled.KeyboardArrowUp, tr("Más prioridad", "Higher priority"), enabled = onUp != null) { onUp?.invoke() }
                 IconButtonBox(Icons.Filled.KeyboardArrowDown, tr("Menos prioridad", "Lower priority"), enabled = onDown != null) { onDown?.invoke() }
             }

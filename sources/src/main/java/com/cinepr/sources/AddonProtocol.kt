@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.net.URLEncoder
 
 /** Protocolo de addons: https://github.com/Stremio/stremio-addon-sdk/tree/master/docs */
 @Serializable
@@ -96,7 +97,41 @@ internal object AddonProtocol {
             types = (own?.strings("types") ?: m.strings("types")).orEmpty(),
             idPrefixes = (own?.strings("idPrefixes") ?: m.strings("idPrefixes")).orEmpty(),
             hasStreams = stream != null,
+            catalogs = catalogs(m),
         )
+    }
+
+    /** Se descartan las listas que exigen un dato (las de búsqueda, sobre todo) y los tipos que no son cine ni series. */
+    private fun catalogs(m: JsonObject): List<AddonCatalog> =
+        (m["catalogs"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull { c ->
+            val extra = (c["extra"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            // Formato antiguo del protocolo: nombres sueltos en vez de objetos.
+            val required = c.strings("extraRequired").orEmpty() + extra.filter { it.str("isRequired") == "true" }.mapNotNull { it.str("name") }
+            val supported = c.strings("extraSupported").orEmpty() + extra.mapNotNull { it.str("name") }
+            val id = c.str("id")
+            val type = c.str("type")
+            if (id == null || (type != "movie" && type != "series") || required.isNotEmpty()) return@mapNotNull null
+            AddonCatalog(id, type, c.str("name") ?: id, "skip" in supported)
+        }
+
+    fun catalogUrl(source: SourceConfig, c: AddonCatalog, skip: Int): String {
+        val id = URLEncoder.encode(c.id, "UTF-8").replace("+", "%20")
+        return "${baseUrl(source.url)}/catalog/${c.type}/$id" + (if (skip > 0) "/skip=$skip" else "") + ".json"
+    }
+
+    fun parseCatalog(body: String, type: MediaType): List<CatalogItem> {
+        val metas = (Network.json.parseToJsonElement(body) as? JsonObject)?.get("metas") as? JsonArray ?: return emptyList()
+        return metas.filterIsInstance<JsonObject>().mapNotNull { m ->
+            val id = m.str("id")?.takeIf { it.startsWith("tt") || it.startsWith("tmdb:") } ?: return@mapNotNull null
+            CatalogItem(
+                id = id,
+                type = type,
+                name = m.str("name") ?: return@mapNotNull null,
+                year = (m.str("releaseInfo") ?: m.str("year"))?.take(4),
+                poster = m.str("poster")?.takeIf { it.startsWith("http") },
+                rating = m.str("imdbRating")?.toDoubleOrNull() ?: 0.0,
+            )
+        }.distinctBy { it.id }
     }
 }
 

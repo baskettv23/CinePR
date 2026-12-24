@@ -93,6 +93,11 @@ class SourceRepository(private val secure: SecureStore, client: OkHttpClient) {
         }
     }
 
+    /** Títulos de una lista a partir de la posición [skip]. */
+    suspend fun catalog(source: SourceConfig, catalog: AddonCatalog, skip: Int = 0): Outcome<List<CatalogItem>> = outcome {
+        AddonProtocol.parseCatalog(Network.getText(http, AddonProtocol.catalogUrl(source, catalog, skip)), catalog.mediaType)
+    }
+
     private suspend fun request(source: SourceConfig, priority: Int, q: StreamQuery): List<StreamItem> {
         if (source.types.isNotEmpty() && q.type.addonType !in source.types) return emptyList()
         val spec = source.plugin
