@@ -35,7 +35,9 @@ def nodes():
 def find(text, timeout=20):
     end = time.time() + timeout
     while time.time() < end:
-        for t, c, _ in nodes():
+        # Primero el texto exacto: una explicación puede citar el nombre de un botón.
+        seen = list(nodes())
+        for t, c, _ in [n for n in seen if n[0] == text] + seen:
             if text in t:
                 return c
         time.sleep(1)
