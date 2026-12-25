@@ -106,8 +106,7 @@ assert in_player(), "El reproductor se cerró tras el enlace roto"
 # Subtítulos: en pausa, adelantarlos 5 s debe enseñar ya el siguiente; luego aspecto. Atrás cierra solo el panel.
 # uiautomator no siempre puede leer el reproductor: se maneja con flechas y se comprueba en las capturas.
 key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1)
-w, h = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
-adb("shell", "input", "tap", str(round(max(w, h) * 0.719)), str(round(min(w, h) * 0.092))); time.sleep(2); shot("49-subs-panel")
+key("KEYCODE_DPAD_UP"); shot("48b-subs-foco"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER"); time.sleep(2); shot("49-subs-panel")
 key("KEYCODE_DPAD_LEFT")
 adb("shell", "input", "keyevent", *["KEYCODE_DPAD_CENTER"] * 20); time.sleep(2); shot("50-subs-adelantados")
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(1); shot("51-subs-aspecto")
@@ -205,7 +204,7 @@ tap("Matiné"); time.sleep(2); shot("16-tv-matine")
 tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
 adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(3)
 find("Debrid"); shot("18-debrid")
-tap("Reproducción"); shot("19-idioma"); adb("shell", "input", "swipe", "500", "1900", "500", "700", "500"); time.sleep(1.5); shot("53-ajustes-subs"); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
+tap("Reproducción"); shot("19-idioma"); adb("shell", "input", "swipe", "500", "1900", "500", "700", "500"); time.sleep(1.5); shot("53-ajustes-subs"); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
 while not any(t == "Exit" for t, _, _ in nodes()):
     back()
     assert PKG in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200], "No encontró el botón de salir"

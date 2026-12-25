@@ -469,9 +469,9 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun trackName(f: Format, position: Int): String {
-        val language = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).displayLanguage }
+        val language = f.language?.takeIf { it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.forLanguageTag(Lang.tag)).replaceFirstChar { c -> c.uppercase() } }
         val channels = f.channelCount.takeIf { it > 0 }?.let { tr("$it canales", "$it channels") }
-        return listOfNotNull(f.label, language, channels).distinct().joinToString(", ").ifEmpty { tr("Pista", "Track") + " ${position + 1}" }
+        return listOfNotNull(f.label, language?.takeIf { f.label?.contains(it, ignoreCase = true) != true }, channels).distinct().joinToString(", ").ifEmpty { tr("Pista", "Track") + " ${position + 1}" }
     }
 
     private fun chooseSpeed() {
@@ -503,6 +503,10 @@ class PlayerActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && panel.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP) closePanel()
+            return true
+        }
+        if (panel.visibility == View.VISIBLE && !panel.hasFocus() && event.keyCode in DPAD) {
+            if (event.action == KeyEvent.ACTION_UP) panel.takeFocus()
             return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_BACK && nextCard.visibility == View.VISIBLE) {
@@ -549,6 +553,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     companion object {
+        private val DPAD = KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER
         private const val ITEM = "item"
         private const val HEADERS = "headers"
         private const val SUBTITLES = "subtitles"

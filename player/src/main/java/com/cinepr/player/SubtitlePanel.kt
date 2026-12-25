@@ -68,8 +68,13 @@ class SubtitlePanel(
         time.text = SubtitleLook.offsetText(offsetMs)
         if (visibility != VISIBLE) {
             visibility = VISIBLE
-            first.requestFocus()
+            takeFocus()
         }
+    }
+
+    /** Si se abrió tocando la pantalla, el foco no entra hasta que se usa el mando. */
+    fun takeFocus() {
+        first.requestFocus()
     }
 
     private fun <T> List<Pair<T, String>>.name(i: Int) = this[i.coerceIn(0, lastIndex)].second
