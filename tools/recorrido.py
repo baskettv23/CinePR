@@ -245,6 +245,12 @@ key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-
 key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
 tap("Matiné"); time.sleep(2); shot("16-tv-matine")
 tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
+# Fuera el TorBox de mentira: los pasos siguientes usan su cuadro de texto vacío.
+adb("shell", "input", "swipe", "1300", "800", "1300", "400", "600"); time.sleep(1.5)
+tap("Desconectar"); time.sleep(1)
+for _ in range(2):
+    adb("shell", "input", "swipe", "1300", "350", "1300", "900", "300"); time.sleep(1)
+tap("Debrid"); time.sleep(1)
 
 
 def keyboard_open():
