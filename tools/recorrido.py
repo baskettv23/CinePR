@@ -104,10 +104,13 @@ def in_player():
 
 assert in_player(), "El reproductor se cerró tras el enlace roto"
 # Subtítulos: en pausa, adelantarlos 5 s debe enseñar ya el siguiente; luego aspecto. Atrás cierra solo el panel.
-key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1); tap("Subtítulos"); find("0 s"); shot("49-subs-panel")
+# uiautomator no siempre puede leer el reproductor: se maneja con flechas y se comprueba en las capturas.
+key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1)
+w, h = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+adb("shell", "input", "tap", str(round(max(w, h) * 0.719)), str(round(min(w, h) * 0.092))); time.sleep(2); shot("49-subs-panel")
 key("KEYCODE_DPAD_LEFT")
-adb("shell", "input", "keyevent", *["KEYCODE_DPAD_CENTER"] * 20); time.sleep(2); find("-5 s"); shot("50-subs-adelantados")
-tap("Más grande"); tap("Más grande"); tap("Color siguiente"); tap("Fondo siguiente"); find("Muy grande"); find("Amarillo"); find("Suave"); shot("51-subs-aspecto")
+adb("shell", "input", "keyevent", *["KEYCODE_DPAD_CENTER"] * 20); time.sleep(2); shot("50-subs-adelantados")
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(1); shot("51-subs-aspecto")
 key("KEYCODE_BACK"); time.sleep(1); assert in_player(), "Atrás cerró el vídeo en vez del panel"
 key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(6); shot("52-subs-reproduciendo")
 while in_player():
