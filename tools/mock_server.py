@@ -115,6 +115,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(json.dumps(tmdb(u.path[2:], parse_qs(u.query))).encode(), "application/json")
         if u.path.startswith("/img/"):
             return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
+        if u.path.startswith("/torbox/"):
+            # Cuenta de mentira: valida la clave, pero no sabe abrir torrents. Si uno se ve, lo bajó la app.
+            data = {"email": "prueba@ejemplo.com", "plan": 3, "premium_expires_at": "2099-01-01T00:00:00Z"} if u.path.endswith("/user/me") else []
+            return self.reply(json.dumps({"success": True, "data": data}).encode(), "application/json")
         if u.path == "/announce":
             # Rastreador mínimo: siempre responde que lo comparte este equipo.
             return self.reply(b"d8:intervali60e5:peers6:" + bytes([10, 0, 2, 2]) + (6882).to_bytes(2, "big") + b"e", "text/plain")

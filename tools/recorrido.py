@@ -110,7 +110,16 @@ x, y = [c for t, c, _ in nodes() if t == "Torrents sin servicio"][-1]
 adb("shell", "input", "tap", str(x), str(y)); time.sleep(2)
 if not any("Antes de activarlo" in t for t, _, _ in nodes()):
     sys.exit("El interruptor no pidió confirmación")
-shot("63-torrents-aviso"); tap("Activar"); back(); find("COMPARTIDO")
+shot("63-torrents-aviso"); tap("Activar")
+# Con TorBox conectado, «Torrents directos» debe seguir bajándolo con este equipo.
+adb("shell", "input", "tap", *map(str, [c for _, c, e in nodes() if e][-1])); time.sleep(1)
+adb("shell", "input", "text", "clavedeprueba"); time.sleep(1); back()
+adb("shell", "input", "tap", *map(str, [c for t, c, _ in nodes() if t == "Guardar y validar"][-1]))
+find("prueba@ejemplo.com")
+adb("shell", "input", "swipe", "500", "1900", "500", "600", "500"); time.sleep(1.5)
+find("Usar primero"); shot("67-usar-primero"); tap("Torrents directos"); shot("68-torrents-directos")
+assert any(t == "Torrents directos, elegido" for t, _, _ in nodes()), "No quedó elegido"
+back(); find("COMPARTIDO")
 tap("COMPARTIDO"); shot("64-torrent-cargando")
 for _ in range(20):
     if in_player():

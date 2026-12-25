@@ -35,7 +35,7 @@ jobs:
         run: |
           chmod +x gradlew
           echo "TMDB_API_KEY=prueba" > secrets.properties
-          ./gradlew :app:assembleDebug -PtmdbBaseUrl=http://10.0.2.2:8099/3/ -PtmdbImageUrl=http://10.0.2.2:8099/img/
+          ./gradlew :app:assembleDebug -PtmdbBaseUrl=http://10.0.2.2:8099/3/ -PtorboxUrl=http://10.0.2.2:8099/torbox/ -PtmdbImageUrl=http://10.0.2.2:8099/img/
       - name: Recorrer la app
         uses: reactivecircus/android-emulator-runner@v2
         with:

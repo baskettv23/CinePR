@@ -73,7 +73,7 @@ class PlaybackHelper(private val container: AppContainer) {
     suspend fun search(w: Watching, settings: AppSettings, quality: Int): List<StreamItem> {
         val all = mutableListOf<StreamItem>()
         withTimeoutOrNull(20_000) { container.sources.streams(w.query).collect { all += it.items } }
-        return StreamRanker.arrange(all, StreamSort.BEST, quality, settings.maxSizeGb, language = settings.language, ready = ready(all), p2pRoom = container.torrentRoom(settings))
+        return StreamRanker.arrange(all, StreamSort.BEST, quality, settings.maxSizeGb, language = settings.language, ready = if (container.directTorrents(settings)) emptySet() else ready(all), p2pRoom = container.torrentRoom(settings))
     }
 
     suspend fun ready(items: List<StreamItem>): Set<String> {

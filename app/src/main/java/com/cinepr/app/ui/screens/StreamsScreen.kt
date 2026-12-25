@@ -208,8 +208,11 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: B
 
     val all = remember(state.batches) { state.batches.flatMap { it.items } }
     val qualities = remember(all) { all.map { it.quality }.distinct().sortedDescending() }
-    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language, state.ready, settings.localTorrents) {
-        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language, state.ready, container.torrentRoom(settings))
+    val direct = container.directTorrents(settings)
+    // Lo que el servicio ya tiene listo no cuenta si el torrent lo baja este equipo.
+    val ready = if (direct) emptySet() else state.ready
+    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language, ready, direct) {
+        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language, ready, container.torrentRoom(settings))
     }
     val d = state.detail
     val label = d?.title?.name.orEmpty() + if (season != null) " T$season E$episode" else ""
@@ -242,7 +245,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: B
     }
 
     val startFirst by rememberUpdatedState { shown.firstOrNull()?.let { open(it) } }
-    val playable = shown.firstOrNull()?.let { it.isDirect || it.infoHash in state.ready } == true
+    val playable = shown.firstOrNull()?.let { it.isDirect || it.infoHash in ready } == true
     LaunchedEffect(starting, state.searching, playable, shown.isEmpty()) {
         if (!starting || shown.isEmpty() || (state.searching && !playable)) return@LaunchedEffect
         // Un margen corto para las demás fuentes, o para saber qué tiene listo el servicio debrid.
@@ -279,7 +282,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: B
                         }
                     }
                 }
-                items(shown, key = { it.key }) { StreamRow(it, it.infoHash in state.ready) { open(it) } }
+                items(shown, key = { it.key }) { StreamRow(it, it.infoHash in ready) { open(it) } }
                 if (!state.searching && shown.isEmpty()) item {
                     Notice(
                         tr("Ninguna fuente lo tiene", "No source has it"),
@@ -395,7 +398,7 @@ fun ResolveDialog(state: ResolveState?, onClose: () -> Unit, onAnother: (() -> U
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 val container = LocalContainer.current
                 val settings = LocalSettings.current
-                val local = container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents).firstOrNull()?.id == "local"
+                val local = container.directTorrents(settings)
                 when (state) {
                     is ResolveState.Working -> {
                         Text(state.message + (state.progress?.let { ": ${(it * 100).toInt()} %" } ?: ""), style = Type.body, color = p.text)

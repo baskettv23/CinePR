@@ -58,4 +58,13 @@ class DebridTest {
         )
         assertFalse(t.ready)
     }
+
+    @Test
+    fun laConexionPropiaSoloSeUsaSiSeActivoYSeEligio() {
+        assertTrue(DebridManager.usesOwn("local", allowLocal = true, anyService = true))
+        assertTrue(DebridManager.usesOwn("realdebrid", allowLocal = true, anyService = false))
+        assertFalse(DebridManager.usesOwn("torbox", allowLocal = true, anyService = true))
+        assertFalse(DebridManager.usesOwn("local", allowLocal = false, anyService = true))
+        assertFalse(DebridManager.usesOwn("local", allowLocal = false, anyService = false))
+    }
 }

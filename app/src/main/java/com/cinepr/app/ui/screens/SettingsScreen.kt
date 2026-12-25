@@ -75,6 +75,7 @@ import com.cinepr.core.Format
 import com.cinepr.core.Outcome
 import com.cinepr.core.tr
 import com.cinepr.debrid.DebridAccount
+import com.cinepr.debrid.DebridManager
 import com.cinepr.debrid.DebridService
 import com.cinepr.debrid.RdDeviceCode
 import kotlinx.coroutines.Job
@@ -222,18 +223,21 @@ private fun ThemeTicket(t: Palette, selected: Boolean, onClick: () -> Unit) {
 // ---------- Debrid ----------
 
 @Composable
-private fun LocalTorrentsPanel(on: Boolean, onChange: (Boolean) -> Unit) {
-    val p = LocalPalette.current
-    var asking by remember { mutableStateOf(false) }
+private fun LocalTorrentsPanel(on: Boolean, onAsk: () -> Unit, onOff: () -> Unit) {
     Panel {
         Toggle(
             tr("Torrents sin servicio", "Torrents without a service"),
-            tr("Los descarga este equipo mientras los ves. Solo se usa si no tienes conectado Real-Debrid ni TorBox.", "This device downloads them as you watch. Only used when neither Real-Debrid nor TorBox is connected."),
+            tr("Los descarga este equipo mientras los ves. Se usa si no tienes ningún servicio conectado o si lo eliges en «Usar primero».", "This device downloads them as you watch. Used when no service is connected or when you pick it under “Use first”."),
             on,
-        ) { if (it) asking = true else onChange(false) }
+        ) { if (it) onAsk() else onOff() }
     }
-    if (asking) AlertDialog(
-        onDismissRequest = { asking = false },
+}
+
+@Composable
+private fun LocalTorrentsWarning(onClose: () -> Unit, onAccept: () -> Unit) {
+    val p = LocalPalette.current
+    AlertDialog(
+        onDismissRequest = onClose,
         containerColor = p.roomRaised,
         title = { Text(tr("Antes de activarlo", "Before you turn it on"), style = Type.section, color = p.text) },
         text = {
@@ -245,11 +249,12 @@ private fun LocalTorrentsPanel(on: Boolean, onChange: (Boolean) -> Unit) {
                 style = Type.body, color = p.text,
             )
         },
-        confirmButton = { CineButton(tr("Activar", "Turn on")) { asking = false; onChange(true) } },
-        dismissButton = { CineButton(tr("Cancelar", "Cancel"), style = ButtonStyle.QUIET) { asking = false } },
+        confirmButton = { CineButton(tr("Activar", "Turn on")) { onClose(); onAccept() } },
+        dismissButton = { CineButton(tr("Cancelar", "Cancel"), style = ButtonStyle.QUIET, onClick = onClose) },
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Debrid() {
     val container = LocalContainer.current
@@ -266,13 +271,25 @@ private fun Debrid() {
         tr("API key de torbox.app, en Settings", "API key from torbox.app, under Settings"),
         withCode = false,
     ) { changes++ }
-    LocalTorrentsPanel(settings.localTorrents) { on -> update { it.copy(localTorrents = on) } }
-    val both = remember(changes) { container.debrid.configured().size > 1 }
-    if (both) Panel {
+    // Qué quedará en "usar primero" si se acepta el aviso.
+    var asking by remember { mutableStateOf<String?>(null) }
+    LocalTorrentsPanel(settings.localTorrents, onAsk = { asking = settings.preferredDebrid }) {
+        update { it.copy(localTorrents = false, preferredDebrid = if (it.preferredDebrid == DebridManager.LOCAL) container.debrid.realDebrid.id else it.preferredDebrid) }
+    }
+    asking?.let { choice ->
+        LocalTorrentsWarning(onClose = { asking = null }) { update { it.copy(localTorrents = true, preferredDebrid = choice) } }
+    }
+    val connected = remember(changes) { container.debrid.configured() }
+    if (connected.isNotEmpty()) Panel {
         Text(tr("Usar primero", "Use first"), style = Type.section, color = LocalPalette.current.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            container.debrid.all.forEach { s ->
-                Choice(s.name, settings.preferredDebrid == s.id) { update { it.copy(preferredDebrid = s.id) } }
+        val own = container.directTorrents(settings)
+        val first = container.debrid.active(settings.preferredDebrid)?.id
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            connected.forEach { s ->
+                Choice(s.name, !own && first == s.id) { update { it.copy(preferredDebrid = s.id) } }
+            }
+            Choice(tr("Torrents directos", "Direct torrents"), own) {
+                if (settings.localTorrents) update { it.copy(preferredDebrid = DebridManager.LOCAL) } else asking = DebridManager.LOCAL
             }
         }
     }

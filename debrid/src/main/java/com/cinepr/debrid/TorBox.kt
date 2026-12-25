@@ -113,16 +113,20 @@ internal fun cachedHashes(data: JsonElement?): Set<String> = when (data) {
     else -> emptySet()
 }
 
-class TorBox(private val secure: SecureStore, client: OkHttpClient) : DebridService {
+class TorBox(private val secure: SecureStore, client: OkHttpClient, url: String = URL) : DebridService {
     override val id = "torbox"
     override val name = "TorBox"
 
     private val api = Network.retrofit(
-        "https://api.torbox.app/v1/api/",
+        url,
         client.newBuilder().addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer ${key()}").build())
         }.build(),
     ).create(TbApi::class.java)
+
+    companion object {
+        const val URL = "https://api.torbox.app/v1/api/"
+    }
 
     private fun key() = secure.get(SecureStore.Keys.TORBOX).orEmpty()
 

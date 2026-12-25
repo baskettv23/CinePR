@@ -59,10 +59,13 @@ class AppContainer(app: Application) {
         imageBaseUrl = BuildConfig.TMDB_IMAGE_URL,
     )
     private val torrents = LocalTorrents(app)
-    val debrid = DebridManager(secure, http, torrents)
+    val debrid = DebridManager(secure, http, torrents, BuildConfig.TORBOX_URL)
 
     /** Espacio para un torrent si se va a reproducir con la propia conexión; null si lo hace un servicio. */
-    fun torrentRoom(s: AppSettings): Long? = if (s.localTorrents && debrid.configured().isEmpty()) torrents.room() else null
+    fun torrentRoom(s: AppSettings): Long? = if (directTorrents(s)) torrents.room() else null
+
+    /** Los torrents se bajan con la conexión propia, sin pasar por ningún servicio. */
+    fun directTorrents(s: AppSettings): Boolean = debrid.usesOwn(s.preferredDebrid, s.localTorrents)
     val sources = SourceRepository(secure, http)
     val subtitles = SubtitleRepository(http, sources, app.cacheDir)
     val profiles = Profiles.get(app)

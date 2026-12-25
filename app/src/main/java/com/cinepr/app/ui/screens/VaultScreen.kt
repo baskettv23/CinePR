@@ -141,7 +141,7 @@ fun VaultScreen(go: (String) -> Unit, back: () -> Unit) {
 
     fun open() {
         val text = link.trim()
-        val service = state.service ?: container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents).firstOrNull()
+        val service = state.service.takeIf { !container.directTorrents(settings) } ?: container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents).firstOrNull()
         linkError = null
         when {
             text.startsWith("magnet:?") && service != null -> resolver.start(service, text)

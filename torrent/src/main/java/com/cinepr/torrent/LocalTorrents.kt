@@ -4,6 +4,7 @@ import android.content.Context
 import com.cinepr.core.Format
 import com.cinepr.core.UserFacingException
 import com.cinepr.core.tr
+import com.cinepr.debrid.DebridManager
 import com.cinepr.debrid.FileHint
 import com.cinepr.debrid.FilePicker
 import com.cinepr.debrid.Magnet
@@ -40,7 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * elegido y lo sirve al reproductor desde este mismo equipo. Todo se borra al terminar.
  */
 class LocalTorrents(context: Context) : MagnetResolver {
-    override val id = "local"
+    override val id = DebridManager.LOCAL
     override val name: String get() = tr("la red de torrents", "the torrent network")
 
     private val dir = File(context.cacheDir, "torrents")
