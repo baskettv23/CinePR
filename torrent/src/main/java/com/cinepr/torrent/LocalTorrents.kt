@@ -29,6 +29,7 @@ import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.swig.settings_pack
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -77,6 +78,7 @@ class LocalTorrents(context: Context) : MagnetResolver {
             while (true) {
                 val ready = stream.bufferReady()
                 if (ready >= 1f) break
+                stream.wakeIfStuck()
                 checkTime(tr("Va demasiado lento para verlo. Prueba uno con más seeds", "It's too slow to watch. Try one with more seeds"))
                 val s = handle.status()
                 val text = tr("Cargando. Conectado a ${s.numPeers()}, ${Format.bytes(s.downloadPayloadRate().toLong())}/s", "Loading. ${s.numPeers()} connected, ${Format.bytes(s.downloadPayloadRate().toLong())}/s")
@@ -123,6 +125,11 @@ class LocalTorrents(context: Context) : MagnetResolver {
         dir.deleteRecursively()
         dir.mkdirs()
         val settings = SettingsPack().connectionsLimit(150).uploadRateLimit(UPLOAD_LIMIT).activeDownloads(4).activeSeeds(4)
+            // Con esperas cortas se pide antes a otro lo que alguien no manda, y se puede volver a conectar enseguida.
+            .setInteger(settings_pack.int_types.request_timeout.swigValue(), 10)
+            .setInteger(settings_pack.int_types.piece_timeout.swigValue(), 8)
+            .setInteger(settings_pack.int_types.peer_timeout.swigValue(), 30)
+            .setInteger(settings_pack.int_types.min_reconnect_time.swigValue(), 2)
         // Lectura y escritura normales en vez de mapear el archivo en memoria: muchas TV son de 32 bits.
         val params = SessionParams(settings).apply { setPosixDiskIO() }
         val manager = SessionManager().apply { start(params) }

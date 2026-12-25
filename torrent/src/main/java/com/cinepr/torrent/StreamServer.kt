@@ -43,6 +43,26 @@ internal class TorrentStream(
     /** Con el vídeo en pausa la conexión sigue abierta, pero no para siempre. */
     fun idleFor(): Long = System.currentTimeMillis() - lastUse - if (connections.get() > 0) PAUSE_MS else 0
 
+    private var received = 0L
+    private var receivedAt = System.currentTimeMillis()
+
+    /** Si había empezado a bajar y se queda muda, corta y vuelve a conectar; esperar no la despierta. */
+    @Synchronized
+    fun wakeIfStuck() {
+        val s = handle.status()
+        val total = s.totalPayloadDownload()
+        val now = System.currentTimeMillis()
+        if (total != received || total == 0L || s.numPeers() == 0) {
+            received = total
+            receivedAt = now
+        } else if (now - receivedAt > STUCK_MS) {
+            receivedAt = now
+            handle.pause()
+            Thread.sleep(500)
+            handle.resume()
+        }
+    }
+
     fun requestBuffer() = buffer.forEachIndexed { i, p -> handle.setPieceDeadline(p, i * 100) }
 
     fun bufferReady(): Float = buffer.count { handle.havePiece(it) }.toFloat() / buffer.size
@@ -91,6 +111,7 @@ internal class TorrentStream(
         val until = System.currentTimeMillis() + WAIT_MS
         while (!handle.havePiece(piece)) {
             if (System.currentTimeMillis() > until || !handle.isValid) return false
+            wakeIfStuck()
             Thread.sleep(80)
         }
         return true
@@ -100,6 +121,7 @@ internal class TorrentStream(
         const val HEAD = 5L * 1024 * 1024
         const val TAIL = 1L * 1024 * 1024
         const val AHEAD = 24L * 1024 * 1024
+        const val STUCK_MS = 7_000L
         const val WAIT_MS = 60_000L
         const val PAUSE_MS = 20 * 60_000L
     }

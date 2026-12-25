@@ -4,6 +4,8 @@ import io
 import json
 import os
 import re
+import socket
+import threading
 import time
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -115,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
         if u.path == "/announce":
             # Rastreador mínimo: siempre responde que lo comparte este equipo.
-            return self.reply(b"d8:intervali60e5:peers6:" + bytes([10, 0, 2, 2]) + (6881).to_bytes(2, "big") + b"e", "text/plain")
+            return self.reply(b"d8:intervali60e5:peers6:" + bytes([10, 0, 2, 2]) + (6882).to_bytes(2, "big") + b"e", "text/plain")
         if u.path == "/addon/manifest.json":
             m = {"id": "pr.prueba", "name": "Addon de prueba", "version": "1.0.0", "description": "Resultados inventados para la prueba automática.",
                  "resources": ["stream", "catalog", "subtitles"], "catalogs": CATALOGS, "types": ["movie", "series"], "idPrefixes": ["tt"]}
@@ -162,14 +164,44 @@ def share():
     t = lt.create_torrent(fs, 256 * 1024)
     lt.set_piece_hashes(t, folder)
     info = lt.torrent_info(lt.bdecode(lt.bencode(t.generate())))
-    session = lt.session({"listen_interfaces": "0.0.0.0:6881", "enable_dht": False})
+    session = lt.session({"listen_interfaces": "0.0.0.0:6881", "enable_dht": False, "allow_multiple_connections_per_ip": True})
     handle = session.add_torrent({"ti": info, "save_path": folder})
     TORRENT.update(hash=str(info.info_hash()), session=session, handle=handle)
     print("compartiendo", TORRENT["hash"], os.path.getsize(f"{folder}/La.marea.alta.720p.mp4"), flush=True)
 
 
+def flaky():
+    """Puerta lenta al que comparte; la primera conexión se queda muda a los 3 MB, como pasa en redes reales."""
+    door = socket.create_server(("0.0.0.0", 6882))
+    count = 0
+
+    def pump(a, b, limit, rate):
+        total = 0
+        try:
+            while data := a.recv(16384):
+                total += len(data)
+                if limit and total > limit:
+                    print("conexión muda", flush=True)
+                    time.sleep(3600)
+                if rate:
+                    time.sleep(len(data) / rate)
+                b.sendall(data)
+        except OSError:
+            pass
+        a.close(); b.close()
+
+    while True:
+        client, _ = door.accept()
+        count += 1
+        print("conexión", count, flush=True)
+        seed = socket.create_connection(("127.0.0.1", 6881))
+        threading.Thread(target=pump, args=(seed, client, 3_000_000 if count == 1 else 0, 1_500_000), daemon=True).start()
+        threading.Thread(target=pump, args=(client, seed, 0, 0), daemon=True).start()
+
+
 try:
     share()
+    threading.Thread(target=flaky, daemon=True).start()
 except ImportError:
     print("sin libtorrent: no se comparte nada", flush=True)
 ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

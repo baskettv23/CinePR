@@ -27,7 +27,7 @@ jobs:
       - name: Servidor simulado
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil python3-libtorrent
-          /usr/bin/python3 tools/mock_server.py &
+          /usr/bin/python3 tools/mock_server.py > /tmp/mock.log 2>&1 &
           sleep 25
           curl -sf http://localhost:8099/addon/manifest.json
           curl -s http://localhost:8099/addon/stream/movie/tt1.json | grep -q COMPARTIDO

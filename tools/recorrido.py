@@ -117,7 +117,8 @@ for _ in range(20):
         break
     time.sleep(2)
 else:
-    shot("fallo"); sys.exit("El torrent no empezó")
+    shot("fallo"); sys.exit("El torrent no empezó: " + open("/tmp/mock.log").read()[-600:])
+log = open("/tmp/mock.log").read(); print(log[-600:], flush=True); assert "conexión 2" in log, "No se volvió a conectar"
 time.sleep(8); shot("65-torrent-reproduce")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(5); shot("66-torrent-adelantado"); assert in_player(), "Se cerró al adelantar"
 back(); time.sleep(4)
