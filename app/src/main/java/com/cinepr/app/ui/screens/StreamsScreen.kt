@@ -393,12 +393,16 @@ fun ResolveDialog(state: ResolveState?, onClose: () -> Unit, onAnother: (() -> U
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                val container = LocalContainer.current
+                val settings = LocalSettings.current
+                val local = container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents).firstOrNull()?.id == "local"
                 when (state) {
                     is ResolveState.Working -> {
                         Text(state.message + (state.progress?.let { ": ${(it * 100).toInt()} %" } ?: ""), style = Type.body, color = p.text)
                         ProgressLine(state.progress)
                         if (state.progress != null) Text(
-                            tr("Si aún no lo tenía descargado puede tardar. Cierra sin miedo: seguirá en la Bóveda.", "If it wasn't already downloaded this can take a while. You can close this: it stays in the Vault."),
+                            if (local) tr("Lo descarga este equipo: depende de cuánta gente lo comparta.", "This device is downloading it: speed depends on how many people share it.")
+                            else tr("Si aún no lo tenía descargado puede tardar. Cierra sin miedo: seguirá en la Bóveda.", "If it wasn't already downloaded this can take a while. You can close this: it stays in the Vault."),
                             style = Type.small, color = p.muted,
                         )
                     }
