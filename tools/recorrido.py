@@ -104,7 +104,10 @@ adb("shell", "input", "swipe", "500", "1900", "500", "900", "500"); time.sleep(1
 tap("COMPARTIDO"); shot("08-torrent-sin-debrid"); tap("Conectar"); find("Real-Debrid")
 for _ in range(2):
     adb("shell", "input", "swipe", "500", "1900", "500", "600", "500"); time.sleep(1)
-tap("Torrents sin servicio"); 
+find("Torrents sin servicio")
+# El título y el interruptor se llaman igual; el interruptor va detrás.
+x, y = [c for t, c, _ in nodes() if t == "Torrents sin servicio"][-1]
+adb("shell", "input", "tap", str(x), str(y)); time.sleep(2)
 if not any("Antes de activarlo" in t for t, _, _ in nodes()):
     sys.exit("El interruptor no pidió confirmación")
 shot("63-torrents-aviso"); tap("Activar"); back(); find("resultados")
