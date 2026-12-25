@@ -1,5 +1,6 @@
 package com.cinepr.app.ui
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -222,6 +223,8 @@ fun CineField(
     val withKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     var writing by remember { mutableStateOf(openAtOnce && value.isEmpty()) }
     var focused by remember { mutableStateOf(false) }
+    // Si se tocó el cuadro, ya se está escribiendo, aunque se siga con un teclado físico.
+    LaunchedEffect(withKeys, focused) { if (focused && !withKeys) writing = true }
     val waiting = withKeys && !writing
     OutlinedTextField(
         value = value,
