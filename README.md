@@ -62,7 +62,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 - **Resultados**: calidad, tamaño, seeds y fuente. Se ordenan por recomendado, calidad, tamaño, seeds o fuente, y se filtran por calidad.
 - **Fuentes**: pega la URL de un manifiesto para añadir. Puedes activar, desactivar, eliminar y cambiar la prioridad con las flechas.
 - **Bóveda**: pega un magnet, un MP4 o un `.m3u8`, y gestiona los torrents de tu cuenta debrid.
-- **Reproductor**: si un enlace falla, prueba otro; al acabar un episodio, pone el siguiente; y si el audio no está en tu idioma, activa subtítulos. Las tres cosas se apagan en Ajustes, «Reproducción».
+- **Reproductor**: si un enlace falla, prueba otro; al acabar un episodio, pone el siguiente; y si el audio no está en tu idioma, activa subtítulos. Las tres cosas se apagan en Ajustes, «Reproducción». El botón «Subtítulos» cambia tamaño, color y fondo, y los adelanta o atrasa de 0,25 en 0,25 segundos; el desfase vale solo para ese vídeo.
 - **Perfiles**: cada uno con su lista. El de niños solo enseña películas G o PG (clasificación de Estados Unidos) y series infantiles o familiares, y para salir pide un PIN. Si lo olvidas, hay que borrar los datos de la app.
 - **Pasar a la TV**: la TV enseña un QR; se escanea con el móvil y pasan claves, fuentes y lista. Va cifrado (AES-GCM) con una clave de un solo uso que solo está en el QR.
 - **Mi lista**: lo guardado y lo que dejaste a medias.

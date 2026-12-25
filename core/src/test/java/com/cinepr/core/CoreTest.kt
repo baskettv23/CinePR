@@ -16,6 +16,11 @@ class CoreTest {
     }
 
     @Test
+    fun escribeElDesfaseDeLosSubtitulos() {
+        assertEquals(listOf("0 s", "+0.5 s", "-1.25 s", "+10 s"), listOf(0L, 500L, -1250L, 10_000L).map(SubtitleLook::offsetText))
+    }
+
+    @Test
     fun alUnirListasNoSePierdeNadaYGanaLoMasReciente() {
         fun t(id: Int) = Title(id, MediaType.MOVIE, "t$id")
         val here = LibraryData(listOf(t(1)), listOf(WatchEntry("movie:1", t(1), positionMs = 5, updatedAt = 1)), setOf("movie:9"))

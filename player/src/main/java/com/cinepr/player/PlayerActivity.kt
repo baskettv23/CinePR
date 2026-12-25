@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
@@ -37,13 +38,17 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
+import com.cinepr.core.AppSettings
 import com.cinepr.core.Lang
 import com.cinepr.core.Library
+import com.cinepr.core.SettingsStore
+import com.cinepr.core.SubtitleLook
 import com.cinepr.core.tr
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -77,6 +82,9 @@ class PlayerActivity : ComponentActivity() {
     private var nextCancelled = false
     private var subtitlesDecided = false
     private var lastPosition = 0L
+    private lateinit var renderers: ShiftedRenderersFactory
+    private lateinit var panel: SubtitlePanel
+    private var look = AppSettings()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +99,14 @@ class PlayerActivity : ComponentActivity() {
         buildUi()
         buildPlayer()
         play(item, savedInstanceState?.getLong(POSITION))
+        val store = SettingsStore(applicationContext)
+        lifecycleScope.launch {
+            store.flow.collect {
+                look = it
+                applyLook()
+                if (panel.visibility == View.VISIBLE) refreshPanel()
+            }
+        }
         lifecycleScope.launch {
             var seconds = 0
             while (isActive) {
@@ -109,7 +125,8 @@ class PlayerActivity : ComponentActivity() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
-        player = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
+        renderers = ShiftedRenderersFactory(this).apply { setEnableDecoderFallback(true) }
+        player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
@@ -135,7 +152,10 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
 
-            override fun onTracksChanged(tracks: Tracks) = decideSubtitles(tracks)
+            override fun onTracksChanged(tracks: Tracks) {
+                decideSubtitles(tracks)
+                if (panel.visibility == View.VISIBLE) refreshPanel()
+            }
         })
         view.player = player
     }
@@ -146,6 +166,8 @@ class PlayerActivity : ComponentActivity() {
         nextCancelled = false
         subtitlesDecided = false
         preparing = null
+        // Cada versión tiene su propio desfase.
+        renderers.offsetMs = 0
         nextCard.visibility = View.GONE
         titleView.text = next.label
         http.setUserAgent(next.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: "CinePR")
@@ -201,7 +223,7 @@ class PlayerActivity : ComponentActivity() {
             nextCard.text = tr("Sigue $label en ${left / 1000} s", "$label starts in ${left / 1000} s") + "\n" + tr("OK para verlo ya. Atrás para cancelar", "OK to play now. Back to cancel")
             if (nextCard.visibility != View.VISIBLE) {
                 nextCard.visibility = View.VISIBLE
-                nextCard.requestFocus()
+                if (panel.visibility != View.VISIBLE) nextCard.requestFocus()
             }
         } else if (left >= ANNOUNCE_MS) {
             nextCard.visibility = View.GONE
@@ -297,7 +319,7 @@ class PlayerActivity : ComponentActivity() {
         nextButton = button(tr("Siguiente", "Next")) { playNext() }.apply { visibility = View.GONE }
         bar.addView(nextButton)
         bar.addView(button("Audio") { chooseTrack(C.TRACK_TYPE_AUDIO) })
-        bar.addView(button(tr("Subtítulos", "Subtitles")) { chooseTrack(C.TRACK_TYPE_TEXT) })
+        bar.addView(button(tr("Subtítulos", "Subtitles")) { openPanel() })
         bar.addView(button(tr("Velocidad", "Speed")) { chooseSpeed() })
         bar.addView(button(tr("Pantalla", "Screen")) { nextAspect() })
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
@@ -325,6 +347,18 @@ class PlayerActivity : ComponentActivity() {
         root.addView(
             nextCard,
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(dp(24), dp(24), dp(32), dp(96)) },
+        )
+        val store = SettingsStore(applicationContext)
+        panel = SubtitlePanel(
+            this, ::focusable,
+            onTrack = { chooseTrack(C.TRACK_TYPE_TEXT) },
+            onLook = { change -> lifecycleScope.launch { store.update(change) } },
+            onOffset = { renderers.offsetMs = it; refreshPanel() },
+            onClose = ::closePanel,
+        )
+        root.addView(
+            panel,
+            FrameLayout.LayoutParams(dp(330), WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(24), dp(20), dp(24), dp(20)) },
         )
         root.addView(message, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
@@ -364,6 +398,41 @@ class PlayerActivity : ComponentActivity() {
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    // ---------- Subtítulos ----------
+
+    private fun openPanel() {
+        refreshPanel()
+        view.hideController()
+    }
+
+    private fun closePanel() {
+        panel.visibility = View.GONE
+        view.requestFocus()
+    }
+
+    private fun refreshPanel() = panel.show(look, renderers.offsetMs, currentSubtitle())
+
+    private fun currentSubtitle(): String {
+        for (group in player.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            for (i in 0 until group.length) if (group.isTrackSelected(i)) return trackName(group.getTrackFormat(i), i)
+        }
+        return tr("Sin subtítulos", "No subtitles")
+    }
+
+    private fun applyLook() {
+        val color = SubtitleLook.colors.getOrElse(look.subtitleColor) { SubtitleLook.colors[0] }.first.toInt()
+        val box = SubtitleLook.backgrounds.getOrElse(look.subtitleBox) { SubtitleLook.backgrounds[0] }.first.toInt()
+        val size = SubtitleLook.sizes.getOrElse(look.subtitleSize) { SubtitleLook.sizes[1] }.first
+        view.subtitleView?.apply {
+            // Algunos archivos traen sus propios colores: si se eligió uno, manda el elegido.
+            setApplyEmbeddedStyles(look.subtitleColor == 0)
+            setApplyEmbeddedFontSizes(false)
+            setStyle(CaptionStyleCompat(color, box, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, Typeface.DEFAULT_BOLD))
+            setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size)
         }
     }
 
@@ -432,6 +501,10 @@ class PlayerActivity : ComponentActivity() {
 
     /** PlayerView gestiona flechas, OK y teclas multimedia; con los controles ocultos, OK los muestra. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && panel.visibility == View.VISIBLE) {
+            if (event.action == KeyEvent.ACTION_UP) closePanel()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK && nextCard.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP) {
                 nextCancelled = true

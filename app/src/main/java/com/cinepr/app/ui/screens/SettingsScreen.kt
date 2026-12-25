@@ -1,5 +1,10 @@
 package com.cinepr.app.ui.screens
 
+import com.cinepr.core.SubtitleLook
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -335,8 +340,17 @@ private fun <T> Options(title: String, note: String?, values: List<Pair<T, Strin
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Look(names: List<String>, current: Int, onPick: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEachIndexed { i, name -> Choice(name, current == i) { onPick(i) } }
+    }
+}
+
 @Composable
 private fun Playback() {
+    val p = LocalPalette.current
     val s = LocalSettings.current
     val update = rememberUpdate()
     Options(
@@ -356,6 +370,23 @@ private fun Playback() {
             tr("Subtítulos automáticos", "Automatic subtitles"),
             tr("En tu idioma, cuando el audio esté en otro. Vienen de OpenSubtitles y de tus addons.", "In your language, when the audio isn't. From OpenSubtitles and your addons."), s.autoSubtitles,
         ) { on -> update { it.copy(autoSubtitles = on) } }
+    }
+    Panel {
+        Text(tr("Aspecto de los subtítulos", "Subtitle look"), style = Type.section, color = p.text)
+        val color = SubtitleLook.colors.getOrElse(s.subtitleColor) { SubtitleLook.colors[0] }.first
+        val box = SubtitleLook.backgrounds.getOrElse(s.subtitleBox) { SubtitleLook.backgrounds[0] }.first
+        val size = SubtitleLook.sizes.getOrElse(s.subtitleSize) { SubtitleLook.sizes[1] }.first
+        Box(Modifier.fillMaxWidth().background(Color(0xFF3D4F5C), RoundedCornerShape(8.dp)).padding(16.dp), contentAlignment = Alignment.Center) {
+            Text(
+                tr("Así se verán", "This is how they look"), color = Color(color), fontSize = (18 * size).sp, lineHeight = (24 * size).sp,
+                modifier = Modifier.background(Color(box)).padding(horizontal = 6.dp),
+                style = Type.strong.copy(shadow = Shadow(Color.Black, blurRadius = 6f)),
+            )
+        }
+        Look(SubtitleLook.sizes.map { it.second }, s.subtitleSize) { v -> update { it.copy(subtitleSize = v) } }
+        Look(SubtitleLook.colors.map { it.second }, s.subtitleColor) { v -> update { it.copy(subtitleColor = v) } }
+        Look(SubtitleLook.backgrounds.map { it.second }, s.subtitleBox) { v -> update { it.copy(subtitleBox = v) } }
+        Text(tr("El tiempo se ajusta mientras ves el vídeo, en el botón «Subtítulos».", "Timing is adjusted while watching, from the “Subtitles” button."), style = Type.small, color = p.muted)
     }
     Options(
         tr("Calidad preferida", "Preferred quality"), tr("Los resultados más cercanos a ella salen primero.", "Results closest to it come first."),

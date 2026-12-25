@@ -38,6 +38,10 @@ data class AppSettings(
     val releaseAlerts: Boolean = false,
     /** Fondo de la app con imágenes que van cambiando. */
     val posterBackground: Boolean = true,
+    /** Posiciones en las listas de [SubtitleLook]. */
+    val subtitleSize: Int = 1,
+    val subtitleColor: Int = 0,
+    val subtitleBox: Int = 0,
 )
 
 class SettingsStore(private val context: Context) {
@@ -63,6 +67,9 @@ class SettingsStore(private val context: Context) {
             p[RICH_POSTERS] = s.richPosters
             p[RELEASE_ALERTS] = s.releaseAlerts
             p[POSTER_BACKGROUND] = s.posterBackground
+            p[SUB_SIZE] = s.subtitleSize
+            p[SUB_COLOR] = s.subtitleColor
+            p[SUB_BOX] = s.subtitleBox
         }
     }
 
@@ -84,6 +91,9 @@ class SettingsStore(private val context: Context) {
             richPosters = p[RICH_POSTERS] ?: d.richPosters,
             releaseAlerts = p[RELEASE_ALERTS] ?: d.releaseAlerts,
             posterBackground = p[POSTER_BACKGROUND] ?: d.posterBackground,
+            subtitleSize = p[SUB_SIZE] ?: d.subtitleSize,
+            subtitleColor = p[SUB_COLOR] ?: d.subtitleColor,
+            subtitleBox = p[SUB_BOX] ?: d.subtitleBox,
         )
     }
 
@@ -100,6 +110,9 @@ class SettingsStore(private val context: Context) {
         val AUTO_NEXT = booleanPreferencesKey("auto_next")
         val AUTO_FALLBACK = booleanPreferencesKey("auto_fallback")
         val AUTO_SUBS = booleanPreferencesKey("auto_subtitles")
+        val SUB_SIZE = intPreferencesKey("subtitle_size")
+        val SUB_COLOR = intPreferencesKey("subtitle_color")
+        val SUB_BOX = intPreferencesKey("subtitle_box")
         val POSTER_BACKGROUND = booleanPreferencesKey("poster_background")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val RICH_POSTERS = booleanPreferencesKey("rich_posters")
