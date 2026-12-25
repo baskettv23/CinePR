@@ -126,8 +126,8 @@ tap("Actor 0"); find("títulos"); time.sleep(2); shot("32-actor"); back(); back(
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
 find("CONTINUAR"); shot("59-continuar"); key("KEYCODE_DPAD_CENTER"); time.sleep(22); shot("60-continuar-reproduce")
 assert in_player(), "Continuar no puso el vídeo"
-while in_player():
-    back()
+# Un solo «atrás» debe volver al menú, no a la lista de enlaces ni fuera de la app.
+back(); time.sleep(5)
 find("CONTINUAR"); time.sleep(1); shot("61-continuar-al-volver")
 # Serie: al acabar el primer episodio debe empezar solo el segundo.
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
