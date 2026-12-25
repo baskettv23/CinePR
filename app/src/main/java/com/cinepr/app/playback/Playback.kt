@@ -41,7 +41,7 @@ class PlaybackHelper(private val container: AppContainer) {
     suspend fun openIfReady(w: Watching, item: StreamItem, settings: AppSettings): String? {
         item.url?.let { return it }
         val magnet = item.magnet ?: return null
-        for (service in container.debrid.ordered(settings.preferredDebrid)) {
+        for (service in container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents)) {
             val end = withTimeoutOrNull(25_000) {
                 service.resolve(magnet, w.hint(item), onlyReady = true).first { it !is ResolveState.Working }
             }
@@ -73,7 +73,7 @@ class PlaybackHelper(private val container: AppContainer) {
     suspend fun search(w: Watching, settings: AppSettings, quality: Int): List<StreamItem> {
         val all = mutableListOf<StreamItem>()
         withTimeoutOrNull(20_000) { container.sources.streams(w.query).collect { all += it.items } }
-        return StreamRanker.arrange(all, StreamSort.BEST, quality, settings.maxSizeGb, language = settings.language, ready = ready(all))
+        return StreamRanker.arrange(all, StreamSort.BEST, quality, settings.maxSizeGb, language = settings.language, ready = ready(all), p2pRoom = container.torrentRoom(settings))
     }
 
     suspend fun ready(items: List<StreamItem>): Set<String> {

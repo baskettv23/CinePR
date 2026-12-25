@@ -16,6 +16,7 @@ import com.cinepr.metadata.BuildKeys
 import com.cinepr.metadata.MetadataRepository
 import com.cinepr.sources.SourceRepository
 import com.cinepr.sources.SubtitleRepository
+import com.cinepr.torrent.LocalTorrents
 import com.cinepr.updater.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,11 @@ class AppContainer(app: Application) {
         tmdbBaseUrl = BuildConfig.TMDB_BASE_URL,
         imageBaseUrl = BuildConfig.TMDB_IMAGE_URL,
     )
-    val debrid = DebridManager(secure, http)
+    private val torrents = LocalTorrents(app)
+    val debrid = DebridManager(secure, http, torrents)
+
+    /** Espacio para un torrent si se va a reproducir con la propia conexión; null si lo hace un servicio. */
+    fun torrentRoom(s: AppSettings): Long? = if (s.localTorrents && debrid.configured().isEmpty()) torrents.room() else null
     val sources = SourceRepository(secure, http)
     val subtitles = SubtitleRepository(http, sources, app.cacheDir)
     val profiles = Profiles.get(app)

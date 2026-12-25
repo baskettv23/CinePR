@@ -81,6 +81,7 @@ dependencies {
     implementation(project(":core"))
     implementation(project(":metadata"))
     implementation(project(":debrid"))
+    implementation(project(":torrent"))
     implementation(project(":sources"))
     implementation(project(":player"))
     implementation(project(":updater"))

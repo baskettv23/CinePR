@@ -26,10 +26,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Servidor simulado
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil
-          python3 tools/mock_server.py &
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-pil python3-libtorrent
+          /usr/bin/python3 tools/mock_server.py &
           sleep 25
           curl -sf http://localhost:8099/addon/manifest.json
+          curl -s http://localhost:8099/addon/stream/movie/tt1.json | grep -q COMPARTIDO
       - name: Compilar
         run: |
           chmod +x gradlew

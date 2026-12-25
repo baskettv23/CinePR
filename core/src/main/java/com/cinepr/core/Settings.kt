@@ -36,6 +36,8 @@ data class AppSettings(
     val richPosters: Boolean = true,
     /** Notificación cuando se estrena algo de Mi lista. */
     val releaseAlerts: Boolean = false,
+    /** Reproducir torrents con la propia conexión cuando no hay servicio debrid. */
+    val localTorrents: Boolean = false,
     /** Fondo de la app con imágenes que van cambiando. */
     val posterBackground: Boolean = true,
     /** Posiciones en las listas de [SubtitleLook]. */
@@ -66,6 +68,7 @@ class SettingsStore(private val context: Context) {
             p[AUTO_SUBS] = s.autoSubtitles
             p[RICH_POSTERS] = s.richPosters
             p[RELEASE_ALERTS] = s.releaseAlerts
+            p[LOCAL_TORRENTS] = s.localTorrents
             p[POSTER_BACKGROUND] = s.posterBackground
             p[SUB_SIZE] = s.subtitleSize
             p[SUB_COLOR] = s.subtitleColor
@@ -90,6 +93,7 @@ class SettingsStore(private val context: Context) {
             autoSubtitles = p[AUTO_SUBS] ?: d.autoSubtitles,
             richPosters = p[RICH_POSTERS] ?: d.richPosters,
             releaseAlerts = p[RELEASE_ALERTS] ?: d.releaseAlerts,
+            localTorrents = p[LOCAL_TORRENTS] ?: d.localTorrents,
             posterBackground = p[POSTER_BACKGROUND] ?: d.posterBackground,
             subtitleSize = p[SUB_SIZE] ?: d.subtitleSize,
             subtitleColor = p[SUB_COLOR] ?: d.subtitleColor,
@@ -114,6 +118,7 @@ class SettingsStore(private val context: Context) {
         val SUB_COLOR = intPreferencesKey("subtitle_color")
         val SUB_BOX = intPreferencesKey("subtitle_box")
         val POSTER_BACKGROUND = booleanPreferencesKey("poster_background")
+        val LOCAL_TORRENTS = booleanPreferencesKey("local_torrents")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val RICH_POSTERS = booleanPreferencesKey("rich_posters")
     }

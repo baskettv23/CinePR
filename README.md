@@ -51,6 +51,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 ## Uso
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
+- **Torrents sin servicio**: apagado de fábrica. Este equipo baja el torrent mientras lo ves (con [libtorrent4j](https://github.com/aldenml/libtorrent4j), licencia MIT) y lo borra al terminar. Solo se usa si no hay Real-Debrid ni TorBox. **Tu IP queda visible para quienes comparten ese torrent y tú también compartes mientras lo ves**: úsalo solo con contenido que tengas derecho a descargar.
 - **Continuar**: el primer boleto del menú es lo último que dejaste a medias, o el episodio que toca. Con un clic busca el mejor enlace y lo pone por donde ibas. Se quita desde la ficha.
 - **Fondo**: imágenes de tendencias que cambian cada 8 segundos. Se apaga en Ajustes, «Aspecto». **Salir** cierra la app.
 - **Películas y Series**: tendencias, populares, mejor valoradas y estrenos, con filtro por género.

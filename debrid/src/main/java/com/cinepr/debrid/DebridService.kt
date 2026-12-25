@@ -25,19 +25,10 @@ sealed interface ResolveState {
     data class Failed(val message: String) : ResolveState
 }
 
-/** Contrato común de Real-Debrid y TorBox; la interfaz no necesita saber cuál está usando. */
-interface DebridService {
+/** Algo capaz de convertir un magnet en un vídeo: un servicio debrid o la propia conexión. */
+interface MagnetResolver {
     val id: String
     val name: String
-
-    fun isConfigured(): Boolean
-
-    /** Guarda el token y lo comprueba contra el servicio. Si no vale, no queda guardado. */
-    suspend fun connect(token: String): Outcome<DebridAccount>
-
-    suspend fun account(): Outcome<DebridAccount>
-
-    fun disconnect()
 
     /**
      * Convierte un magnet en un enlace directo. Cancelar la recolección detiene la espera.
@@ -48,6 +39,18 @@ interface DebridService {
 
     /** De estos hashes, los que están listos para ver al instante. Vacío si el servicio no lo dice. */
     suspend fun ready(hashes: List<String>): Set<String> = emptySet()
+}
+
+/** Contrato común de Real-Debrid y TorBox; la interfaz no necesita saber cuál está usando. */
+interface DebridService : MagnetResolver {
+    fun isConfigured(): Boolean
+
+    /** Guarda el token y lo comprueba contra el servicio. Si no vale, no queda guardado. */
+    suspend fun connect(token: String): Outcome<DebridAccount>
+
+    suspend fun account(): Outcome<DebridAccount>
+
+    fun disconnect()
 
     suspend fun cloud(): Outcome<List<CloudItem>>
 

@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "CinePR"
 
-include(":app", ":core", ":metadata", ":debrid", ":sources", ":player", ":updater")
+include(":app", ":core", ":metadata", ":debrid", ":torrent", ":sources", ":player", ":updater")

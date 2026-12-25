@@ -92,14 +92,38 @@ back()
 if any("Añadir fuente" in t for t, _, _ in nodes()):
     back()
 tap("Volver"); tap("Buscar fuentes"); find("resultados"); time.sleep(1); shot("07-resultados")
-tap("x265"); shot("08-torrent-sin-debrid"); back()
 adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
-# El primero está roto: el reproductor debe pasar solo al siguiente enlace, con subtítulos en español.
-tap("ROTO"); time.sleep(16); shot("09-reproductor-tras-fallo")
 
 
 def in_player():
     return "PlayerActivity" in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200]
+
+
+# Un torrent sin servicio: primero avisa; activado en Ajustes, lo baja de verdad y lo reproduce.
+adb("shell", "input", "swipe", "500", "1900", "500", "900", "500"); time.sleep(1.5)
+tap("COMPARTIDO"); shot("08-torrent-sin-debrid"); tap("Conectar"); find("Real-Debrid")
+for _ in range(2):
+    adb("shell", "input", "swipe", "500", "1900", "500", "600", "500"); time.sleep(1)
+tap("Torrents sin servicio"); 
+if not any("Antes de activarlo" in t for t, _, _ in nodes()):
+    sys.exit("El interruptor no pidió confirmación")
+shot("63-torrents-aviso"); tap("Activar"); back(); find("resultados")
+tap("COMPARTIDO"); shot("64-torrent-cargando")
+for _ in range(20):
+    if in_player():
+        break
+    time.sleep(2)
+else:
+    shot("fallo"); sys.exit("El torrent no empezó")
+time.sleep(8); shot("65-torrent-reproduce")
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(5); shot("66-torrent-adelantado"); assert in_player(), "Se cerró al adelantar"
+back(); time.sleep(4)
+if in_player():
+    back(); time.sleep(3)
+find("resultados")
+adb("shell", "input", "swipe", "500", "700", "500", "2000", "300"); time.sleep(1.5)
+# El primero está roto: el reproductor debe pasar solo al siguiente enlace, con subtítulos en español.
+tap("ROTO"); time.sleep(16); shot("09-reproductor-tras-fallo")
 
 
 assert in_player(), "El reproductor se cerró tras el enlace roto"

@@ -174,6 +174,16 @@ class SourcesTest {
     }
 
     @Test
+    fun sinServicioMandanLosSeedsYElEspacio() {
+        val dead = StreamItem("S", 0, "muerto", quality = 1080, seeds = 1, sizeBytes = 1L shl 30, infoHash = "a", magnet = "magnet:?x")
+        val alive = dead.copy(title = "vivo", infoHash = "b", quality = 720, seeds = 90)
+        val huge = dead.copy(title = "enorme", infoHash = "c", seeds = 900, sizeBytes = 40L shl 30)
+        fun first(room: Long?) = StreamRanker.arrange(listOf(dead, alive, huge), StreamSort.BEST, 1080, p2pRoom = room).map { it.title }
+        assertEquals(listOf("vivo", "muerto", "enorme"), first(8L shl 30))
+        assertEquals("enorme", first(null).first())
+    }
+
+    @Test
     fun loListoGanaACalidadPeroNoAIdioma() {
         val uhd = StreamItem("S", 0, "uhd", quality = 1080, seeds = 90, infoHash = "a", magnet = "magnet:?x")
         val hd = uhd.copy(title = "hd", infoHash = "b", quality = 720)

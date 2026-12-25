@@ -76,19 +76,21 @@ object StreamRanker {
         language: String = "",
         /** Hashes que el servicio debrid ya tiene listos. */
         ready: Set<String> = emptySet(),
+        /** Espacio libre si los torrents se bajan con la propia conexión; null si hay servicio debrid. */
+        p2pRoom: Long? = null,
     ): List<StreamItem> {
         val maxBytes = if (maxSizeGb > 0) maxSizeGb * (1L shl 30) else Long.MAX_VALUE
         return items
             .asSequence()
             .filter { (it.sizeBytes ?: 0) <= maxBytes }
             .filter { onlyQuality == null || it.quality == onlyQuality }
-            .sortedWith(comparator(sort, preferredQuality, language, ready))
+            .sortedWith(comparator(sort, preferredQuality, language, ready, p2pRoom))
             .distinctBy { it.key }
             .toList()
     }
 
-    private fun comparator(sort: StreamSort, preferred: Int, language: String, ready: Set<String>): Comparator<StreamItem> {
-        val best = compareByDescending<StreamItem> { score(it, preferred) + languageBonus(it, language) + if (it.isDirect || it.infoHash in ready) READY else 0 }
+    private fun comparator(sort: StreamSort, preferred: Int, language: String, ready: Set<String>, p2pRoom: Long?): Comparator<StreamItem> {
+        val best = compareByDescending<StreamItem> { score(it, preferred) + languageBonus(it, language) + (if (it.isDirect || it.infoHash in ready) READY else 0) + p2p(it, p2pRoom) }
             .thenByDescending { it.seeds ?: 0 }
             .thenBy { it.sourcePriority }
         return when (sort) {
@@ -98,6 +100,18 @@ object StreamRanker {
             StreamSort.SEEDS -> compareByDescending<StreamItem> { it.seeds ?: -1 }.then(best)
             StreamSort.SOURCE -> compareBy<StreamItem> { it.sourcePriority }.then(best)
         }
+    }
+
+    /** Sin servicio, un torrent sin seeds no arranca y uno que no cabe tampoco: eso manda sobre la calidad. */
+    internal fun p2p(item: StreamItem, room: Long?): Int {
+        if (room == null || item.isDirect) return 0
+        val seeds = when (val n = item.seeds) {
+            null -> -200
+            in 0..2 -> -800
+            in 3..9 -> -200
+            else -> n.coerceAtMost(300)
+        }
+        return seeds + if ((item.sizeBytes ?: 0) > room) -5000 else 0
     }
 
     /** Lo que se puede ver ya vale más que una diferencia de calidad, pero menos que el idioma. */

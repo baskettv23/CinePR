@@ -60,7 +60,7 @@ import com.cinepr.core.Format
 import com.cinepr.core.MediaType
 import com.cinepr.core.Outcome
 import com.cinepr.core.tr
-import com.cinepr.debrid.DebridService
+import com.cinepr.debrid.MagnetResolver
 import com.cinepr.debrid.FileHint
 import com.cinepr.debrid.ResolveState
 import com.cinepr.metadata.TitleDetail
@@ -148,7 +148,7 @@ class ResolveViewModel : ViewModel() {
         job?.cancel()
         skip = false
         opened = chosen
-        val service = container.debrid.active(settings.preferredDebrid) ?: return
+        val service = container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents).firstOrNull() ?: return
         _state.value = ResolveState.Working(tr("Conectando con ${service.name}", "Connecting to ${service.name}"))
         job = viewModelScope.launch {
             var failure = ""
@@ -179,7 +179,7 @@ class ResolveViewModel : ViewModel() {
         skip = true
     }
 
-    fun start(service: DebridService, magnet: String, hint: FileHint = FileHint()) {
+    fun start(service: MagnetResolver, magnet: String, hint: FileHint = FileHint()) {
         job?.cancel()
         _state.value = ResolveState.Working(tr("Conectando con ${service.name}", "Connecting to ${service.name}"))
         job = viewModelScope.launch { service.resolve(magnet, hint).collect { _state.value = it } }
@@ -208,8 +208,8 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: B
 
     val all = remember(state.batches) { state.batches.flatMap { it.items } }
     val qualities = remember(all) { all.map { it.quality }.distinct().sortedDescending() }
-    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language, state.ready) {
-        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language, state.ready)
+    val shown = remember(all, sort, quality, settings.quality, settings.maxSizeGb, settings.language, state.ready, settings.localTorrents) {
+        StreamRanker.arrange(all, sort, settings.quality, settings.maxSizeGb, quality, settings.language, state.ready, container.torrentRoom(settings))
     }
     val d = state.detail
     val label = d?.title?.name.orEmpty() + if (season != null) " T$season E$episode" else ""
@@ -236,7 +236,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: B
         val url = item.url
         when {
             url != null -> play(item, url)
-            item.magnet != null && container.debrid.configured().isNotEmpty() -> resolver.start(container, Watching(detail, season, episode), shown, item, settings)
+            item.magnet != null && container.debrid.resolvers(settings.preferredDebrid, settings.localTorrents).isNotEmpty() -> resolver.start(container, Watching(detail, season, episode), shown, item, settings)
             else -> needsService = item
         }
     }
@@ -302,7 +302,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: B
             title = { Text(tr("Esto es un torrent", "This is a torrent"), style = Type.section, color = p.text) },
             text = {
                 Text(
-                    tr("Para reproducirlo aquí, conecta Real-Debrid o TorBox. También puedes abrir el magnet en otra app.", "To play it here, connect Real-Debrid or TorBox. You can also open the magnet in another app."),
+                    tr("Para reproducirlo aquí, conecta Real-Debrid o TorBox, o activa «Torrents sin servicio» en Ajustes. También puedes abrirlo en otra app.", "To play it here, connect Real-Debrid or TorBox, or turn on “Torrents without a service” in Settings. You can also open it in another app."),
                     style = Type.body, color = p.text,
                 )
             },

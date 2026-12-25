@@ -82,6 +82,7 @@ def picture(name):
     return out.getvalue()
 
 
+TORRENT = {}
 CATALOGS = [{"type": t, "id": i, "name": n, "extra": [{"name": "skip"}]} for t, i, n in [
     ("movie", "latest", "Latest Movies"), ("series", "today", "Top 25 Series"), ("movie", "faros", "Cine de faros")]]
 CATALOGS.append({"type": "movie", "id": "buscar", "name": "Buscar", "extra": [{"name": "search", "isRequired": True}]})
@@ -100,6 +101,8 @@ def streams():
            {"name": "Prueba\n1080p", "title": "La.marea.alta.1080p.HLS\n💾 1.4 GB", "url": f"{host}/video/v.m3u8"}]
     for q, s, g in [("2160p", 34, "18.2"), ("1080p", 210, "4.1"), ("720p", 88, "1.9"), ("480p", 5, "0.7")]:
         out.append({"name": f"Prueba\n{q}", "title": f"La.marea.alta.{q}.x265.Dual\n👤 {s} 💾 {g} GB ⚙️ Demo", "infoHash": hashlib.sha1(q.encode()).hexdigest(), "fileIdx": 0})
+    if TORRENT:
+        out.append({"name": "Prueba\n720p", "title": "La.marea.alta.720p.COMPARTIDO\n👤 40 💾 0.02 GB", "infoHash": TORRENT["hash"], "sources": [f"tracker:{host}/announce"]})
     return {"streams": out}
 
 
@@ -110,6 +113,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(json.dumps(tmdb(u.path[2:], parse_qs(u.query))).encode(), "application/json")
         if u.path.startswith("/img/"):
             return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
+        if u.path == "/announce":
+            # Rastreador mínimo: siempre responde que lo comparte este equipo.
+            return self.reply(b"d8:intervali60e5:peers6:" + bytes([10, 0, 2, 2]) + (6881).to_bytes(2, "big") + b"e", "text/plain")
         if u.path == "/addon/manifest.json":
             m = {"id": "pr.prueba", "name": "Addon de prueba", "version": "1.0.0", "description": "Resultados inventados para la prueba automática.",
                  "resources": ["stream", "catalog", "subtitles"], "catalogs": CATALOGS, "types": ["movie", "series"], "idPrefixes": ["tt"]}
@@ -143,4 +149,27 @@ class Handler(BaseHTTPRequestHandler):
 os.makedirs(VIDEO, exist_ok=True)
 subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=24:d=60", "-f", "lavfi", "-i", "sine=d=60",
                 "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-hls_time", "4", "-hls_list_size", "0", f"{VIDEO}/v.m3u8"], check=True)
+
+
+def share():
+    """Comparte de verdad un vídeo por BitTorrent, para probar los torrents sin servicio debrid."""
+    import libtorrent as lt
+    folder = "/tmp/compartido"
+    os.makedirs(folder, exist_ok=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", f"{VIDEO}/v.m3u8", "-c", "copy", "-bsf:a", "aac_adtstoasc", f"{folder}/La.marea.alta.720p.mp4"], check=True)
+    fs = lt.file_storage()
+    lt.add_files(fs, f"{folder}/La.marea.alta.720p.mp4")
+    t = lt.create_torrent(fs, 256 * 1024)
+    lt.set_piece_hashes(t, folder)
+    info = lt.torrent_info(lt.bdecode(lt.bencode(t.generate())))
+    session = lt.session({"listen_interfaces": "0.0.0.0:6881", "enable_dht": False})
+    handle = session.add_torrent({"ti": info, "save_path": folder})
+    TORRENT.update(hash=str(info.info_hash()), session=session, handle=handle)
+    print("compartiendo", TORRENT["hash"], os.path.getsize(f"{folder}/La.marea.alta.720p.mp4"), flush=True)
+
+
+try:
+    share()
+except ImportError:
+    print("sin libtorrent: no se comparte nada", flush=True)
 ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

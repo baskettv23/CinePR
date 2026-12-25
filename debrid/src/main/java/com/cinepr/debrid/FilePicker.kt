@@ -1,7 +1,7 @@
 package com.cinepr.debrid
 
 /** Elige el archivo correcto dentro de un torrent con varios. */
-internal object FilePicker {
+object FilePicker {
     private val videoExt = setOf("mkv", "mp4", "avi", "m4v", "ts", "m2ts", "webm", "mov", "wmv", "mpg", "mpeg", "ogv")
 
     fun isVideo(name: String) = name.substringAfterLast('.', "").lowercase() in videoExt
@@ -38,7 +38,7 @@ internal object FilePicker {
     private fun base(path: String) = path.substringAfterLast('/')
 }
 
-internal object Magnet {
+object Magnet {
     private val btih = Regex("""xt=urn:btih:([a-zA-Z0-9]{32,40})""")
 
     fun hash(magnet: String): String? = btih.find(magnet)?.groupValues?.get(1)?.lowercase()

@@ -1,5 +1,6 @@
 package com.cinepr.app.ui.screens
 
+import androidx.compose.material3.AlertDialog
 import com.cinepr.core.SubtitleLook
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.sp
@@ -221,6 +222,35 @@ private fun ThemeTicket(t: Palette, selected: Boolean, onClick: () -> Unit) {
 // ---------- Debrid ----------
 
 @Composable
+private fun LocalTorrentsPanel(on: Boolean, onChange: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    var asking by remember { mutableStateOf(false) }
+    Panel {
+        Toggle(
+            tr("Torrents sin servicio", "Torrents without a service"),
+            tr("Los descarga este equipo mientras los ves. Solo se usa si no tienes conectado Real-Debrid ni TorBox.", "This device downloads them as you watch. Only used when neither Real-Debrid nor TorBox is connected."),
+            on,
+        ) { if (it) asking = true else onChange(false) }
+    }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        containerColor = p.roomRaised,
+        title = { Text(tr("Antes de activarlo", "Before you turn it on"), style = Type.section, color = p.text) },
+        text = {
+            Text(
+                tr(
+                    "Tu IP será visible para quienes comparten el mismo torrent, y tú también compartirás mientras lo ves. Úsalo solo con contenido que tengas derecho a descargar.\n\nOcupa espacio en este equipo mientras lo ves y gasta datos si no estás en Wi-Fi.",
+                    "Your IP will be visible to everyone sharing the same torrent, and you'll share it too while you watch. Only use it with content you have the right to download.\n\nIt takes up space on this device while you watch and uses mobile data if you're not on Wi-Fi.",
+                ),
+                style = Type.body, color = p.text,
+            )
+        },
+        confirmButton = { CineButton(tr("Activar", "Turn on")) { asking = false; onChange(true) } },
+        dismissButton = { CineButton(tr("Cancelar", "Cancel"), style = ButtonStyle.QUIET) { asking = false } },
+    )
+}
+
+@Composable
 private fun Debrid() {
     val container = LocalContainer.current
     val settings = LocalSettings.current
@@ -236,6 +266,7 @@ private fun Debrid() {
         tr("API key de torbox.app, en Settings", "API key from torbox.app, under Settings"),
         withCode = false,
     ) { changes++ }
+    LocalTorrentsPanel(settings.localTorrents) { on -> update { it.copy(localTorrents = on) } }
     val both = remember(changes) { container.debrid.configured().size > 1 }
     if (both) Panel {
         Text(tr("Usar primero", "Use first"), style = Type.section, color = LocalPalette.current.text)
