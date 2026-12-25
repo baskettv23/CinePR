@@ -67,10 +67,10 @@ fun SearchScreen(go: (String) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(tr("Buscar", "Search"), back)
         CineField(
-            openAtOnce = true,
             text, vm::type, tr("Título, tt0017136 o tmdb:movie:19", "Title, tt0017136 or tmdb:movie:19"),
             Modifier.padding(horizontal = 16.dp).focusRequester(focus),
             action = ImeAction.Search,
+            openAtOnce = true,
             onSubmit = { vm.submit(); keyboard?.hide() },
         )
         if (text.isBlank()) {
