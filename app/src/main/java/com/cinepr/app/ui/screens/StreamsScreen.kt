@@ -1,5 +1,6 @@
 package com.cinepr.app.ui.screens
 
+import androidx.compose.runtime.rememberUpdatedState
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -68,6 +69,7 @@ import com.cinepr.sources.StreamItem
 import com.cinepr.sources.StreamRanker
 import com.cinepr.sources.StreamSort
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.takeWhile
@@ -190,7 +192,7 @@ class ResolveViewModel : ViewModel() {
 }
 
 @Composable
-fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (String) -> Unit, back: () -> Unit) {
+fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, auto: Boolean, go: (String) -> Unit, back: () -> Unit) {
     val container = LocalContainer.current
     val context = LocalContext.current
     val settings = LocalSettings.current
@@ -202,6 +204,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
     var sort by rememberSaveable { mutableStateOf(StreamSort.BEST) }
     var quality by rememberSaveable { mutableStateOf<Int?>(null) }
     var needsService by remember { mutableStateOf<StreamItem?>(null) }
+    var starting by rememberSaveable { mutableStateOf(auto) }
 
     val all = remember(state.batches) { state.batches.flatMap { it.items } }
     val qualities = remember(all) { all.map { it.quality }.distinct().sortedDescending() }
@@ -223,6 +226,8 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
             val first = container.playback.item(w, item, url, settings)
             launchSession(context, container, p, TitleSession(container, settings, w, shown, item, first), w.entry)
             opening = false
+            // Se llegó desde «Continuar»: al cerrar el vídeo se vuelve al menú, no a esta lista.
+            if (auto) back()
         }
     }
 
@@ -234,6 +239,16 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
             item.magnet != null && container.debrid.configured().isNotEmpty() -> resolver.start(container, Watching(detail, season, episode), shown, item, settings)
             else -> needsService = item
         }
+    }
+
+    val startFirst by rememberUpdatedState { shown.firstOrNull()?.let { open(it) } }
+    val playable = shown.firstOrNull()?.let { it.isDirect || it.infoHash in state.ready } == true
+    LaunchedEffect(starting, state.searching, playable, shown.isEmpty()) {
+        if (!starting || shown.isEmpty() || (state.searching && !playable)) return@LaunchedEffect
+        // Un margen corto para las demás fuentes, o para saber qué tiene listo el servicio debrid.
+        delay(if (state.searching) 3_000 else 800)
+        starting = false
+        startFirst()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -250,7 +265,7 @@ fun StreamsScreen(type: MediaType, id: Int, season: Int?, episode: Int?, go: (St
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item { SearchStatus(state, shown.size, opening) }
+                item { SearchStatus(state, shown.size, opening, starting) }
                 if (all.isNotEmpty()) {
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -310,12 +325,13 @@ private fun qualityName(q: Int) = when (q) {
 }
 
 @Composable
-private fun SearchStatus(state: StreamsState, count: Int, opening: Boolean) {
+private fun SearchStatus(state: StreamsState, count: Int, opening: Boolean, starting: Boolean) {
     val p = LocalPalette.current
     val failed = state.batches.filter { it.error != null }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             if (opening) tr("Preparando subtítulos y vídeo", "Preparing subtitles and video")
+            else if (starting && (state.searching || count > 0)) tr("Buscando el mejor enlace para seguir", "Finding the best link to continue")
             else if (state.searching) tr("Respondieron ${state.batches.size} de ${state.asked} fuentes", "${state.batches.size} of ${state.asked} sources responded")
             else if (count == 1) tr("1 resultado", "1 result") else tr("$count resultados", "$count results"),
             style = Type.strong, color = p.text,

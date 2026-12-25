@@ -158,7 +158,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
                 contentPadding = PaddingValues(bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                item { Hero(d, state.extra, library.saved.any { it.key == d.title.key }, d.title.key in library.seen, kids, side, go) }
+                item { Hero(d, state.extra, library.saved.any { it.key == d.title.key }, d.title.key in library.seen, library.watching.any { it.title.key == d.title.key }, kids, side, go) }
                 item { About(d, state.extra, Modifier.padding(horizontal = side)) }
                 if (d.seasons.isNotEmpty()) {
                     item {
@@ -210,7 +210,7 @@ fun playKey(type: MediaType, id: Int, season: Int?, episode: Int?) =
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolean, kids: Boolean, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
+private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolean, started: Boolean, kids: Boolean, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
     val p = LocalPalette.current
     val container = LocalContainer.current
     val wide = isWide()
@@ -265,6 +265,9 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolea
                     CineButton(if (seen) tr("Vista", "Watched") else tr("Marcar vista", "Mark watched"), icon = if (seen) Icons.Filled.Check else null, style = ButtonStyle.QUIET) {
                         container.library.setSeen(d.title.key, !seen)
                     }
+                }
+                if (started) {
+                    CineButton(tr("Quitar de Continuar", "Remove from Continue"), style = ButtonStyle.QUIET) { container.library.removeWatching(d.title) }
                 }
                 d.trailer?.takeIf { !kids }?.let { video ->
                     val context = LocalContext.current

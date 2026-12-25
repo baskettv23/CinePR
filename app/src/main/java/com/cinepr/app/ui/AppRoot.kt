@@ -93,7 +93,9 @@ object Routes {
         route in setOf(MOVIES, SHOWS, LIBRARY, ROULETTE, PROFILES) || route.startsWith("detail/") || route.startsWith("streams/")
 
     fun person(id: Int) = "person/$id"
-    fun streams(type: MediaType, id: Int, season: Int?, episode: Int?) = "streams/${type.name}/$id?s=${season ?: -1}&e=${episode ?: -1}"
+    /** Con [auto] pone el mejor resultado en cuanto lo hay, sin esperar a que se elija. */
+    fun streams(type: MediaType, id: Int, season: Int?, episode: Int?, auto: Boolean = false) =
+        "streams/${type.name}/$id?s=${season ?: -1}&e=${episode ?: -1}&auto=$auto"
 }
 
 @Composable
@@ -184,16 +186,18 @@ fun AppRoot() {
             ) { e -> SendScreen(e.arguments?.getString("h"), e.arguments?.getString("p"), e.arguments?.getString("k"), back) }
             composable("person/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e -> PersonScreen(e.titleId(), go, back) }
             composable(
-                "streams/{type}/{id}?s={s}&e={e}",
+                "streams/{type}/{id}?s={s}&e={e}&auto={auto}",
                 arguments = titleArgs + listOf(
                     navArgument("s") { type = NavType.IntType; defaultValue = -1 },
                     navArgument("e") { type = NavType.IntType; defaultValue = -1 },
+                    navArgument("auto") { type = NavType.BoolType; defaultValue = false },
                 ),
             ) { e ->
                 StreamsScreen(
                     e.mediaType(), e.titleId(),
                     e.arguments?.getInt("s")?.takeIf { it >= 0 },
                     e.arguments?.getInt("e")?.takeIf { it >= 0 },
+                    e.arguments?.getBoolean("auto") ?: false,
                     go, back,
                 )
             }

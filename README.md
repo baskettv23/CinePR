@@ -51,6 +51,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 ## Uso
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
+- **Continuar**: el primer boleto del menú es lo último que dejaste a medias, o el episodio que toca. Con un clic busca el mejor enlace y lo pone por donde ibas. Se quita desde la ficha.
 - **Fondo**: imágenes de tendencias que cambian cada 8 segundos. Se apaga en Ajustes, «Aspecto». **Salir** cierra la app.
 - **Películas y Series**: tendencias, populares, mejor valoradas y estrenos, con filtro por género.
 - **Sagas**: más de 150 sagas con todas sus películas por orden de estreno, y buscador para cualquier otra. La lista de películas la mantiene TMDb, así que las nuevas entregas aparecen solas. Desde la ficha de una película se salta a su saga. Cuenta las que ya viste y te dice cuál toca.
@@ -170,6 +171,7 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - **TorBox**: escrito a partir de una referencia de terceros que resume su API y de una integración anterior. No probado con una cuenta real. `requestdl` exige la clave en la URL.
 - **Listos en TorBox**: `checkcached` y `add_only_if_cached` se tomaron de documentación de terceros. En Real-Debrid no se consulta: la app añade el torrent y, si no está listo en unos segundos, lo quita.
 - **OpenSubtitles y BetterPosters**: se comprobó en vivo el formato de una respuesta de cada uno, fuera de la app.
+- **Fila «Seguir viendo» del Google TV**: no está hecha. [Google exige aprobar antes cada app](https://developer.android.com/training/tv/discovery/watch-next-add-programs) para mostrarla.
 - **Internet Archive**: se comprobó que su buscador devuelve el hash del torrent (`btih`). No se probó la descarga completa a través de un servicio debrid.
 - **Cloudstream**: los campos de `repo.json` y `plugins.json` se tomaron de su código fuente.
 - **Límites conocidos**: el perfil de niños depende de que TMDb tenga bien clasificado cada título, así que no sustituye a un adulto; y la app no descarga torrents en el propio equipo (hace falta un servicio debrid).

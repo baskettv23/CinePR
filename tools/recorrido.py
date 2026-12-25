@@ -123,9 +123,15 @@ elif not any("Buscar fuentes" in t for t, _, _ in nodes()):
 find("Buscar fuentes")
 adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5)
 tap("Actor 0"); find("títulos"); time.sleep(2); shot("32-actor"); back(); back()
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
+find("CONTINUAR"); shot("59-continuar"); key("KEYCODE_DPAD_CENTER"); time.sleep(22); shot("60-continuar-reproduce")
+assert in_player(), "Continuar no puso el vídeo"
+while in_player():
+    back()
+find("CONTINUAR"); time.sleep(1); shot("61-continuar-al-volver")
 # Serie: al acabar el primer episodio debe empezar solo el segundo.
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
-key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(2); tap("La marea alta"); find("Temporada 1"); time.sleep(1)
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(2); tap("La marea alta"); find("Temporada 1"); time.sleep(1)
 adb("shell", "input", "swipe", "500", "1800", "500", "900", "400"); time.sleep(1.5)
 tap("1. Capítulo 1"); find("resultados"); tap("HLS"); time.sleep(47); shot("33-anuncio-siguiente"); time.sleep(28); shot("34-segundo-episodio")
 assert in_player(), "No siguió con el segundo episodio"
@@ -133,7 +139,7 @@ key("KEYCODE_DPAD_CENTER"); shot("35-titulo-e2")
 while in_player():
     back()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
+find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
 find("Universo Marvel", 40); find(" películas", 40); time.sleep(3); shot("27-sagas")
 y = str(find("Acción")[1])
 for _ in range(2):
@@ -175,7 +181,7 @@ find("Actualizar")
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4)
 shot("47-tv-fondo"); time.sleep(9); shot("48-tv-fondo-cambia")
-key("KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
 key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("12-tv-series")
 key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha"); back(); back()
@@ -197,7 +203,7 @@ for _ in range(4):
 shot("46-tv-quieta-despues")
 key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); back(); back(); find("SAGAS")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
 key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
 key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
 tap("Matiné"); time.sleep(2); shot("16-tv-matine")

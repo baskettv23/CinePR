@@ -88,7 +88,8 @@ class Library private constructor(context: Context) {
         )
     }
 
-    fun removeWatching(playKey: String) = change { d -> d.copy(watching = d.watching.filter { it.playKey != playKey }) }
+    /** Quita un título de lo que está a medias, con todos sus episodios. */
+    fun removeWatching(title: Title) = change { d -> d.copy(watching = d.watching.filter { it.title.key != title.key }) }
 
     /** Posición para reanudar; 0 si apenas se empezó o si ya se terminó. */
     fun resumePosition(playKey: String): Long {

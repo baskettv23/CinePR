@@ -84,6 +84,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.cinepr.app.AppContainer
+import com.cinepr.app.playback.Continue
 import com.cinepr.app.ui.ButtonStyle
 import com.cinepr.app.ui.CineButton
 import com.cinepr.app.ui.LocalContainer
@@ -102,20 +103,28 @@ import com.cinepr.core.tr
 import com.cinepr.metadata.Catalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 private const val CUT = 0.68f
 
 /** Un boleto de la rueda. [status] es un dato real del estado de la app, no un eslogan. */
-private class Stop(val route: String, val name: String, val status: String, val art: String?)
+private class Stop(val route: String, val name: String, val status: String, val art: String?, val progress: Float = 0f)
 
 /** Imágenes de fondo para los boletos de Películas y Series, tomadas de las tendencias. */
 class WheelViewModel(container: AppContainer) : ViewModel() {
+    private val _resume = MutableStateFlow(Continue.instant(container.library.data.value))
+
+    /** Para el boleto «Continuar»; null si no hay nada empezado. */
+    val resume = _resume.asStateFlow()
     private val _art = MutableStateFlow<Map<MediaType, List<String>>>(emptyMap())
     val art = _art.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            container.library.data.collectLatest { d -> _resume.value = Continue.instant(d) ?: Continue.find(container, d) }
+        }
         viewModelScope.launch {
             container.refreshTick.collect {
                 _art.value = MediaType.entries.associateWith { type ->
@@ -148,7 +157,15 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val hasKey = container.metadata.hasTmdbKey()
     val profiles by container.profiles.data.collectAsStateWithLifecycle()
     val kids = profiles.current.kids
-    val all = listOf(
+    val resume by vm.resume.collectAsStateWithLifecycle()
+    val next = resume?.let { e ->
+        Stop(
+            Routes.streams(e.title.type, e.title.id, e.season, e.episode, auto = true),
+            tr("Continuar", "Continue"), Continue.status(e), e.title.backdrop, e.fraction,
+        )
+    }
+    val all = listOfNotNull(
+        next,
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
         Stop(Routes.SHOWS, "Series", if (hasKey) tr("Temporadas y episodios", "Seasons and episodes") else noKey, shows.getOrNull(0)),
         Stop(Routes.SAGAS, "Sagas", tr("Completas y en orden", "Complete and in order"), movies.getOrNull(2)),
@@ -365,7 +382,11 @@ private fun Ticket(
         ) {
             Text(stop.name.uppercase(), style = marqueeStyle(), color = Ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             Text(stop.status, style = Type.strong, color = Ink.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (highlighted) FocusHint(offset)
+            if (stop.progress > 0f) {
+                Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(5.dp).background(Ink.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxWidth(stop.progress).fillMaxHeight().background(Ink))
+                }
+            } else if (highlighted) FocusHint(offset)
         }
     }
 }
