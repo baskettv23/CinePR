@@ -1,5 +1,7 @@
 package com.cinepr.app.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
@@ -220,6 +222,7 @@ fun CineField(
 ) {
     val p = LocalPalette.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val withKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     var writing by remember { mutableStateOf(openAtOnce && value.isEmpty()) }
     var focused by remember { mutableStateOf(false) }
@@ -237,6 +240,13 @@ fun CineField(
                 focused = it.isFocused
             }
             .onPreviewKeyEvent { e ->
+                // Es de una sola línea: arriba y abajo siempre salen del cuadro.
+                val move = when (e.key) {
+                    Key.DirectionUp -> FocusDirection.Up
+                    Key.DirectionDown -> FocusDirection.Down
+                    else -> null
+                }
+                if (move != null) return@onPreviewKeyEvent e.type == KeyEventType.KeyDown && focusManager.moveFocus(move)
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 if (!ok || !waiting) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyUp) writing = true
