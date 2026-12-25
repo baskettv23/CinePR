@@ -215,7 +215,7 @@ for _ in range(12):
     assert not keyboard_open(), "El teclado se abrió solo al pasar por el cuadro"
     if any("Pulsa OK para escribir" in t for t, _, _ in nodes()):
         break
-    key("KEYCODE_DPAD_DOWN")
+    key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT")
 shot("54-tv-cuadro"); find("Pulsa OK para escribir", 5)
 key("KEYCODE_DPAD_CENTER"); time.sleep(2); shot("55-tv-teclado"); assert keyboard_open(), "OK no abre el teclado"
 adb("shell", "input", "text", "abc"); time.sleep(1); key("KEYCODE_BACK"); time.sleep(1); shot("56-tv-escrito"); assert not keyboard_open(), "Atrás no cierra el teclado"
