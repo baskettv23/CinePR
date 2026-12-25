@@ -1,5 +1,14 @@
 package com.cinepr.app.ui
 
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -192,6 +201,10 @@ fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onCli
     ) { Text(text, style = Type.strong, color = if (selected) p.onPick else p.text, maxLines = 1) }
 }
 
+/**
+ * Cuadro de texto. Con el mando, pasar por encima solo lo enfoca: el teclado, que en una TV tapa
+ * media pantalla, sale al pulsar OK. Con [openAtOnce] sale también al llegar, para la búsqueda.
+ */
 @Composable
 fun CineField(
     value: String,
@@ -201,14 +214,33 @@ fun CineField(
     secret: Boolean = false,
     uri: Boolean = false,
     action: ImeAction = ImeAction.Done,
+    openAtOnce: Boolean = false,
     onSubmit: () -> Unit = {},
 ) {
     val p = LocalPalette.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val withKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    var writing by remember { mutableStateOf(openAtOnce && value.isEmpty()) }
+    var focused by remember { mutableStateOf(false) }
+    val waiting = withKeys && !writing
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        modifier = modifier.fillMaxWidth(),
+        // En solo lectura, Compose enfoca el cuadro sin abrir el teclado.
+        readOnly = waiting,
+        modifier = modifier.fillMaxWidth()
+            .onFocusChanged {
+                if (focused && !it.isFocused) writing = false
+                focused = it.isFocused
+            }
+            .onPreviewKeyEvent { e ->
+                val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
+                if (!ok || !waiting) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyUp) writing = true
+                true
+            },
         label = { Text(label, style = Type.small) },
+        placeholder = if (waiting) ({ Text(tr("Pulsa OK para escribir", "Press OK to type"), style = Type.body, color = p.muted) }) else null,
         textStyle = Type.body,
         singleLine = true,
         shape = ButtonShape,
@@ -222,7 +254,11 @@ fun CineField(
             },
             imeAction = action,
         ),
-        keyboardActions = KeyboardActions(onAny = { onSubmit() }),
+        keyboardActions = KeyboardActions(onAny = {
+            writing = false
+            keyboard?.hide()
+            onSubmit()
+        }),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = p.accent,
             unfocusedBorderColor = p.muted.copy(alpha = 0.6f),

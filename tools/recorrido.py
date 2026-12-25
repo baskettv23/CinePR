@@ -202,6 +202,24 @@ key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-
 key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
 tap("Matiné"); time.sleep(2); shot("16-tv-matine")
 tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
+
+
+def keyboard_open():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+# Pasar por un cuadro de texto con las flechas no debe abrir el teclado; OK, sí.
+adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
+key("KEYCODE_DPAD_RIGHT")
+for _ in range(12):
+    assert not keyboard_open(), "El teclado se abrió solo al pasar por el cuadro"
+    if any("Pulsa OK para escribir" in t for t, _, _ in nodes()):
+        break
+    key("KEYCODE_DPAD_DOWN")
+shot("54-tv-cuadro"); find("Pulsa OK para escribir", 5)
+key("KEYCODE_DPAD_CENTER"); time.sleep(2); shot("55-tv-teclado"); assert keyboard_open(), "OK no abre el teclado"
+adb("shell", "input", "text", "abc"); time.sleep(1); key("KEYCODE_BACK"); time.sleep(1); shot("56-tv-escrito"); assert not keyboard_open(), "Atrás no cierra el teclado"
+key("KEYCODE_DPAD_DOWN"); time.sleep(1); shot("57-tv-tras-cuadro"); assert not keyboard_open(), "El teclado se reabrió al salir del cuadro"
 adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(3)
 find("Debrid"); shot("18-debrid")
 tap("Reproducción"); shot("19-idioma"); adb("shell", "input", "swipe", "500", "1900", "500", "700", "500"); time.sleep(1.5); shot("53-ajustes-subs"); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
