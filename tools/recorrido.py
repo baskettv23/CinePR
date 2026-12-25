@@ -110,7 +110,7 @@ x, y = [c for t, c, _ in nodes() if t == "Torrents sin servicio"][-1]
 adb("shell", "input", "tap", str(x), str(y)); time.sleep(2)
 if not any("Antes de activarlo" in t for t, _, _ in nodes()):
     sys.exit("El interruptor no pidió confirmación")
-shot("63-torrents-aviso"); tap("Activar"); back(); find("resultados")
+shot("63-torrents-aviso"); tap("Activar"); back(); find("COMPARTIDO")
 tap("COMPARTIDO"); shot("64-torrent-cargando")
 for _ in range(20):
     if in_player():
@@ -123,7 +123,7 @@ key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(5); shot("66-torrent
 back(); time.sleep(4)
 if in_player():
     back(); time.sleep(3)
-find("resultados")
+find("COMPARTIDO")
 adb("shell", "input", "swipe", "500", "700", "500", "2000", "300"); time.sleep(1.5)
 # El primero está roto: el reproductor debe pasar solo al siguiente enlace, con subtítulos en español.
 tap("ROTO"); time.sleep(16); shot("09-reproductor-tras-fallo")
