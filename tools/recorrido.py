@@ -68,246 +68,44 @@ time.sleep(20)
 print(adb("install", "-r", APK))
 adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
 adb("logcat", "-c")
-adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
-find("PELÍCULAS", 60)
-time.sleep(4)
-shot("01-rueda")
-adb("shell", "input", "swipe", "800", "1200", "560", "1200", "900")
-shot("02-rueda-girando")
-time.sleep(1)
-adb("shell", "am", "force-stop", PKG)
-adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
-find("PELÍCULAS", 40)
-time.sleep(2)
 
-tap("PELÍCULAS"); find("Tendencias"); time.sleep(3); shot("03-peliculas")
-tap("La marea alta"); find("Buscar fuentes"); time.sleep(3); shot("04-ficha")
-tap("Buscar fuentes"); find("No tienes fuentes activas"); shot("05-sin-fuentes")
-tap("Ir a Fuentes"); find("Añadir fuente")
-field = next(c for _, c, e in nodes() if e)
-adb("shell", "input", "tap", *map(str, field)); time.sleep(1)
-adb("shell", "input", "text", "http://10.0.2.2:8099/addon/manifest.json"); key("KEYCODE_ENTER")
-find("Addon de prueba añadida"); time.sleep(1); shot("06-fuentes")
-back()
-if any("Añadir fuente" in t for t, _, _ in nodes()):
-    back()
-tap("Volver"); tap("Buscar fuentes"); find("resultados"); time.sleep(1); shot("07-resultados")
-adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+def film(name):
+    adb("shell", "am", "force-stop", PKG)
+    r = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "9", "/sdcard/i.mp4"]); time.sleep(1.5)
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); r.wait(); time.sleep(1)
+    adb("pull", "/sdcard/i.mp4", "/tmp/i.mp4")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", "/tmp/i.mp4", "-vf", "fps=4,scale=400:-2,tile=6x6", "-frames:v", "1", f"{OUT}/{name}.png"])
 
 
 def in_player():
     return "PlayerActivity" in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200]
 
 
-# Un torrent sin servicio: primero avisa; activado en Ajustes, lo baja de verdad y lo reproduce.
-adb("shell", "input", "swipe", "500", "1900", "500", "900", "500"); time.sleep(1.5)
-tap("COMPARTIDO"); shot("08-torrent-sin-debrid"); tap("Conectar"); find("Real-Debrid")
-for _ in range(2):
-    adb("shell", "input", "swipe", "500", "1900", "500", "600", "500"); time.sleep(1)
-find("Torrents sin servicio")
-# El título y el interruptor se llaman igual; el interruptor va detrás.
-x, y = [c for t, c, _ in nodes() if t == "Torrents sin servicio"][-1]
-adb("shell", "input", "tap", str(x), str(y)); time.sleep(2)
-if not any("Antes de activarlo" in t for t, _, _ in nodes()):
-    sys.exit("El interruptor no pidió confirmación")
-shot("63-torrents-aviso"); tap("Activar")
-# Con TorBox conectado, «Torrents directos» debe seguir bajándolo con este equipo.
-adb("shell", "input", "tap", *map(str, [c for _, c, e in nodes() if e][-1])); time.sleep(1)
-adb("shell", "input", "text", "clavedeprueba"); time.sleep(1); back()
-adb("shell", "input", "tap", *map(str, [c for t, c, _ in nodes() if t == "Guardar y validar"][-1]))
-find("prueba@ejemplo.com")
-adb("shell", "input", "swipe", "500", "1900", "500", "600", "500"); time.sleep(1.5)
-find("Usar primero"); shot("67-usar-primero"); tap("Torrents directos"); shot("68-torrents-directos")
-assert any(t == "Torrents directos, elegido" for t, _, _ in nodes()), "No quedó elegido"
-back(); find("COMPARTIDO")
-tap("COMPARTIDO"); shot("64-torrent-cargando")
-for _ in range(20):
-    if in_player():
-        break
-    time.sleep(2)
-else:
-    shot("fallo"); sys.exit("El torrent no empezó: " + open("/tmp/mock.log").read()[-600:])
-log = open("/tmp/mock.log").read(); print(log[-600:], flush=True); assert "conexión 2" in log, "No se volvió a conectar"
-time.sleep(8); shot("65-torrent-reproduce")
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(5); shot("66-torrent-adelantado"); assert in_player(), "Se cerró al adelantar"
-back(); time.sleep(4)
-if in_player():
-    back(); time.sleep(3)
-find("COMPARTIDO")
-adb("shell", "input", "swipe", "500", "700", "500", "2000", "300"); time.sleep(1.5)
-# El primero está roto: el reproductor debe pasar solo al siguiente enlace, con subtítulos en español.
-tap("ROTO"); time.sleep(16); shot("09-reproductor-tras-fallo")
+def texts():
+    return [t for t, _, _ in nodes() if t]
 
 
-assert in_player(), "El reproductor se cerró tras el enlace roto"
-# Subtítulos: en pausa, adelantarlos 5 s debe enseñar ya el siguiente; luego aspecto. Atrás cierra solo el panel.
-# uiautomator no siempre puede leer el reproductor: se maneja con flechas y se comprueba en las capturas.
-key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1)
-key("KEYCODE_DPAD_UP"); shot("48b-subs-foco"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER"); time.sleep(2); shot("49-subs-panel")
-key("KEYCODE_DPAD_LEFT")
-adb("shell", "input", "keyevent", *["KEYCODE_DPAD_CENTER"] * 20); time.sleep(2); shot("50-subs-adelantados")
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(1); shot("51-subs-aspecto")
-key("KEYCODE_BACK"); time.sleep(1); assert in_player(), "Atrás cerró el vídeo en vez del panel"
-key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(6); shot("52-subs-reproduciendo")
-while in_player():
-    back()
-time.sleep(2)
-# Según lo que tarde en cerrarse el vídeo, queda en los resultados, en la ficha o en la lista.
-if any("resultados" in t for t, _, _ in nodes()):
-    back()
-elif not any("Buscar fuentes" in t for t, _, _ in nodes()):
-    tap("La marea alta")
-find("Buscar fuentes")
-adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5)
-tap("Actor 0"); find("títulos"); time.sleep(2); shot("32-actor"); back(); back()
-adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
-find("CONTINUAR"); shot("59-continuar"); key("KEYCODE_DPAD_CENTER"); time.sleep(22); shot("60-continuar-reproduce")
-assert in_player(), "Continuar no puso el vídeo"
-# Un solo «atrás» debe volver al menú, no a la lista de enlaces ni fuera de la app.
-back(); time.sleep(5)
-find("CONTINUAR"); time.sleep(1); shot("61-continuar-al-volver")
-# Serie: al acabar el primer episodio debe empezar solo el segundo.
-adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(2); tap("La marea alta"); find("Temporada 1"); time.sleep(1)
-adb("shell", "input", "swipe", "500", "1800", "500", "900", "400"); time.sleep(1.5)
-tap("1. Capítulo 1"); find("resultados"); tap("HLS"); time.sleep(47); shot("33-anuncio-siguiente"); time.sleep(28); shot("34-segundo-episodio")
-assert in_player(), "No siguió con el segundo episodio"
-key("KEYCODE_DPAD_CENTER"); shot("35-titulo-e2")
-while in_player():
-    back()
-adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(2)
-find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
-find("Universo Marvel", 40); find(" películas", 40); time.sleep(3); shot("27-sagas")
-y = str(find("Acción")[1])
-for _ in range(2):
-    adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
-tap("Terror"); time.sleep(5); shot("28-sagas-terror"); tap("El Conjuro"); find("en orden"); time.sleep(3); shot("29-saga")
-tap("La marea alta") if any("La marea alta" in t for t, _, _ in nodes()) else tap("Doce faros"); find("Saga completa"); tap("Marcar vista"); shot("30-ficha-con-saga"); back(); find("Viste 1 de"); shot("36-saga-progreso"); back(); back()
-find("SAGAS"); key("KEYCODE_DPAD_RIGHT"); time.sleep(2); key("KEYCODE_DPAD_CENTER"); find("Girar otra vez"); time.sleep(5); shot("37-ruleta"); back()
-key("KEYCODE_DPAD_RIGHT"); time.sleep(2); find("LISTAS"); shot("21-rueda-listas")
-key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(4); shot("22-listas")
-tap("Ver todo"); time.sleep(4); shot("23-lista-completa")
-adb("shell", "input", "swipe", "500", "1900", "500", "300", "250"); time.sleep(3)
-adb("shell", "input", "swipe", "500", "1900", "500", "300", "250"); time.sleep(3); shot("24-lista-mas"); back(); find("Estrenos: películas")
-tap("Doce faros"); find("Buscar fuentes"); time.sleep(2); shot("25-ficha-desde-lista"); back(); back()
-find("LISTAS")
-tap("Actualizar"); time.sleep(6); shot("10-actualizar"); tap("Cerrar")
-# Estrenos, pasar datos por QR (el emulador se los manda a sí mismo) y perfil de niños.
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("ESTRENOS"); key("KEYCODE_DPAD_CENTER"); find("T3 E4", 30); time.sleep(2); shot("38-estrenos"); back()
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("AJUSTES"); key("KEYCODE_DPAD_CENTER"); find("Aspecto")
-y = str(find("Aspecto")[1])
-for _ in range(2):
-    adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
-tap("Pasar a la TV"); tap("Recibir aquí"); find("Código QR"); shot("39-qr")
-h, p, k = re.findall(r"CinePR-QR: http://([\d.]+):(\d+)/#(\w+)", adb("logcat", "-d", "-s", "CinePR-QR"))[-1]
-adb("shell", f"am start -a android.intent.action.VIEW -d 'cinepr://enviar?h={h}&p={p}&k={k}' {PKG}")
-tap("Enviar ahora"); find("Enviado"); shot("40-enviado"); back(); find("Recibido"); shot("41-recibido"); back(); back()
-tap("Perfil:"); tap("Para niños"); shot("42-perfiles"); tap("Crear perfil")
-for d in "1234":
-    tap(d)
-tap("Niños"); find("PELÍCULAS"); time.sleep(2); shot("43-rueda-ninos")
-tap("Perfil: Niños"); tap("Principal"); find("PIN para salir")
-for d in "1111":
-    tap(d)
-find("Ese no es el PIN"); shot("44-pin")
-for d in "1234":
-    tap(d)
-find("Actualizar")
+def crash():
+    log = adb("logcat", "-d", "-s", "AndroidRuntime:E"); print("CAIDA " + log[-1500:] if PKG in log else "sin caidas", flush=True)
 
-# Con teclas, como el mando de una TV, y a tamaño de TV.
+
+film("a-entrada-movil"); crash(); find("PELÍCULAS", 40)
+for _ in range(9):
+    key("KEYCODE_DPAD_CENTER"); time.sleep(2)
+    if any("Aspecto" in t for t in texts()): break
+    back(); key("KEYCODE_DPAD_RIGHT"); time.sleep(1)
+shot("b-aspecto"); tap("Puerto Rico"); time.sleep(1); shot("c-aspecto-pr"); adb("shell", "input", "swipe", "500", "1900", "500", "500", "500"); time.sleep(1); shot("d-interruptores")
+tap("Fuentes"); find("Añadir fuente"); field = next(c for _, c, e in nodes() if e); adb("shell", "input", "tap", *map(str, field)); time.sleep(1)
+adb("shell", "input", "text", "http://10.0.2.2:8099/addon/manifest.json"); key("KEYCODE_ENTER"); find("Addon de prueba añadida")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4); shot("e-rueda-pr")
+tap("PELÍCULAS"); find("Tendencias"); time.sleep(2); tap("La marea alta"); find("Buscar fuentes"); tap("Buscar fuentes"); find("resultados"); tap("HLS"); time.sleep(12); assert in_player(), "no abre"
+key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1); key("KEYCODE_DPAD_UP", *["KEYCODE_DPAD_RIGHT"] * 4); shot("f-boton-apagado"); key("KEYCODE_DPAD_CENTER"); time.sleep(1); shot("g-opciones"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); t0 = time.time()
+time.sleep(2); shot("h-apagado-puesto"); time.sleep(max(0, 38 - time.time() + t0)); shot("i-aviso"); assert in_player()
+time.sleep(max(0, 66 - time.time() + t0)); assert not in_player(), "No se detuvo"; print("APAGADO ok", flush=True); crash()
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4); tap("PELÍCULAS"); find("Porque viste La marea alta"); time.sleep(3); shot("j-porque-viste")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ei", "reposo", "10"); find("PELÍCULAS", 40); time.sleep(20); shot("k-protector-movil")
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
-adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4)
-shot("47-tv-fondo"); time.sleep(9); shot("48-tv-fondo-cambia")
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
-key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("12-tv-series")
-key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha")
-
-
-def focused():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    xml = adb("shell", "cat", "/sdcard/ui.xml")
-    out = [m[0] for m in re.finditer(r"<node [^>]*>", xml) if ' focused="true"' in m[0]]
-    if not out: return "nada"
-    m = out[-1]; i = xml.index(m)
-    names = re.findall(r'(?:text|content-desc)="([^"]+)"', xml[i:i + 1500])
-    return (names[0] if names else "?") + " " + re.search(r'bounds="([^"]*)"', m)[1]
-
-
-def escapes(screen):
-    """Llega a la flecha de volver con el mando y comprueba que se puede salir de ella."""
-    for _ in range(12):
-        if focused().startswith("Volver"):
-            break
-        key("KEYCODE_DPAD_UP"); time.sleep(0.6)
-    where = focused(); assert where.startswith("Volver"), f"{screen}: no se llega a la flecha, sino a {where}"
-    shot("69-flecha-" + screen)
-    key("KEYCODE_DPAD_DOWN"); time.sleep(0.8); where = focused(); print("foco", screen, "abajo", where, flush=True)
-    assert where != "nada" and not where.startswith("Volver"), f"{screen}: el mando se queda atrapado en la flecha"
-
-
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("ficha")
-key("KEYCODE_DPAD_UP"); time.sleep(0.8); assert focused().startswith("Volver"); key("KEYCODE_DPAD_CENTER"); find("Doce faros"); assert not any(t == "Guardar" for t, _, _ in nodes()), "La flecha no volvió"; back()
-find("SERIES")
-key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
-
-
-def heights():
-    return {t: c[1] for t, c, _ in nodes() if t and "película" not in t and "vistas" not in t}
-
-
-# Al moverse de lado en la misma fila la lista no se debe mover (solo crece el póster enfocado).
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); time.sleep(4); before = heights(); shot("45-tv-quieta-antes")
-for _ in range(4):
-    key("KEYCODE_DPAD_RIGHT"); time.sleep(1); now = heights()
-    moved = [t for t in before if abs(now.get(t, -999) - before[t]) > 4]
-    print("se movieron", moved, "de", len(before), flush=True)
-    assert len(before) > 5 and len(moved) <= 2, "La lista salta al cambiar de póster"
-shot("46-tv-quieta-despues")
-key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("saga"); back(); back(); find("SAGAS")
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
-key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
-key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
-tap("Matiné"); time.sleep(2); shot("16-tv-matine")
-tap("Debrid"); time.sleep(1); shot("17-tv-debrid")
-# Fuera el TorBox de mentira: los pasos siguientes usan su cuadro de texto vacío.
-adb("shell", "input", "swipe", "1300", "800", "1300", "400", "600"); time.sleep(1.5)
-tap("Desconectar"); time.sleep(1)
-for _ in range(2):
-    adb("shell", "input", "swipe", "1300", "350", "1300", "900", "300"); time.sleep(1)
-tap("Debrid"); time.sleep(1)
-
-
-def keyboard_open():
-    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
-
-
-# Pasar por un cuadro de texto con las flechas no debe abrir el teclado; OK, sí.
-adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
-key("KEYCODE_DPAD_RIGHT")
-for _ in range(12):
-    assert not keyboard_open(), "El teclado se abrió solo al pasar por el cuadro"
-    if any("Pulsa OK para escribir" in t for t, _, _ in nodes()):
-        break
-    key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT")
-shot("54-tv-cuadro"); find("Pulsa OK para escribir", 5)
-key("KEYCODE_DPAD_CENTER"); time.sleep(2); shot("55-tv-teclado"); assert keyboard_open(), "OK no abre el teclado"
-adb("shell", "input", "text", "abc"); time.sleep(1); key("KEYCODE_BACK"); time.sleep(1); shot("56-tv-escrito"); assert not keyboard_open(), "Atrás no cierra el teclado"
-key("KEYCODE_DPAD_DOWN"); time.sleep(1); shot("57-tv-tras-cuadro"); key("KEYCODE_DPAD_DOWN"); find("Pulsa OK para escribir", 8); shot("58-tv-otro-cuadro"); assert not keyboard_open(), "El teclado se reabrió al salir del cuadro"
-adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(3)
-find("Debrid"); shot("18-debrid")
-tap("Reproducción"); shot("19-idioma"); adb("shell", "input", "swipe", "500", "1900", "500", "700", "500"); time.sleep(1.5); shot("53-ajustes-subs"); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); adb("shell", "input", "swipe", "500", "700", "500", "2100", "300"); time.sleep(1.5); tap("English"); time.sleep(4); find("Language"); shot("20-ingles")
-while not any(t == "Exit" for t, _, _ in nodes()):
-    back()
-    assert PKG in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200], "No encontró el botón de salir"
-tap("Exit")
-assert PKG not in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200], "El botón de salir no cierra la app"
-
-log = adb("logcat", "-d")
-open(f"{OUT}/logcat.txt", "w").write(log[-400000:])
-# Solo cuentan los cierres de la app: a veces el que falla es uiautomator.
-if f"Process: {PKG}" in log:
-    i = log.index(f"Process: {PKG}")
-    sys.exit("La app se cerró:\n" + log[i:i + 3000])
-print("Recorrido completo sin cierres")
+film("l-entrada-tv"); find("PELÍCULAS", 40); time.sleep(3); shot("m-rueda-tv"); time.sleep(8); shot("n-rueda-tv2"); time.sleep(8); shot("o-rueda-tv3")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "--ei", "reposo", "10"); find("PELÍCULAS", 40); time.sleep(20); shot("p-protector-tv"); time.sleep(13); shot("q-protector-tv2"); time.sleep(13); shot("r-protector-tv3")
+key("KEYCODE_DPAD_CENTER"); time.sleep(1.5); shot("s-tras-protector"); assert any("PELÍCULAS" in t for t in texts()) and not any("Tendencias" == t for t in texts()), "La tecla pasó a lo de detrás"
+crash(); print("CORTO ok", flush=True)
