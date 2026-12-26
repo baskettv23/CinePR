@@ -85,6 +85,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.cinepr.app.AppContainer
 import com.cinepr.app.playback.Continue
+import com.cinepr.app.ui.Brand
 import com.cinepr.app.ui.ButtonStyle
 import com.cinepr.app.ui.CineButton
 import com.cinepr.app.ui.LocalContainer
@@ -211,17 +212,18 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row {
-                Text("CINE", style = Type.title, color = p.text)
-                Text("PR", style = Type.title, color = p.accent)
-            }
+            Brand()
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (wide && !hasKey && !kids) CineButton(tr("Traer del móvil", "From phone"), style = ButtonStyle.QUIET) { go(Routes.RECEIVE) }
                 val label = tr("Perfil: ${profiles.current.name}", "Profile: ${profiles.current.name}")
                 Box(
                     Modifier.press(CircleShape) { go(Routes.PROFILES) }.semantics { contentDescription = label }.padding(4.dp),
                 ) { ProfileBadge(profiles.current, 36) }
-                if (!kids) CineButton(tr("Actualizar", "Update"), icon = Icons.Filled.Refresh, style = ButtonStyle.QUIET, onClick = onUpdate)
+                if (!kids) {
+                    // En el móvil no cabe el texto junto al nombre y la bandera.
+                    if (wide) CineButton(tr("Actualizar", "Update"), icon = Icons.Filled.Refresh, style = ButtonStyle.QUIET, onClick = onUpdate)
+                    else IconButtonBox(Icons.Filled.Refresh, tr("Actualizar", "Update"), onClick = onUpdate)
+                }
                 val context = LocalContext.current
                 val exit = { context.findActivity()?.finishAndRemoveTask() ?: Unit }
                 if (wide) CineButton(tr("Salir", "Exit"), icon = Icons.AutoMirrored.Filled.ExitToApp, style = ButtonStyle.QUIET, onClick = exit)

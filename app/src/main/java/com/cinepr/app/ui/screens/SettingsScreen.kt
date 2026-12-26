@@ -66,6 +66,8 @@ import com.cinepr.app.ui.ProgressLine
 import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.TicketShape
+import com.cinepr.app.ui.PuertoRicoFlag
+import com.cinepr.app.ui.Signature
 import com.cinepr.app.ui.Type
 import com.cinepr.app.ui.isWide
 import com.cinepr.app.ui.perforation
@@ -537,7 +539,11 @@ private fun About() {
     val p = LocalPalette.current
     val update = rememberUpdate()
     Panel {
-        Text("CinePR ${BuildConfig.VERSION_NAME}", style = Type.title, color = p.text)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("CinePR ${BuildConfig.VERSION_NAME}", style = Type.title, color = p.text)
+            PuertoRicoFlag(20.dp)
+        }
+        Signature()
         Text(BuildConfig.APPLICATION_ID, style = Type.small, color = p.muted)
         CineButton(tr("Ver en GitHub", "View on GitHub"), style = ButtonStyle.PAPER) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${BuildConfig.GITHUB_REPO}"))) }
