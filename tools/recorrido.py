@@ -90,10 +90,10 @@ def crash():
 
 
 film("a-entrada-movil"); crash(); find("PELÍCULAS", 40)
-for _ in range(9):
+for _ in range(16):
     key("KEYCODE_DPAD_CENTER"); time.sleep(2)
     if any("Aspecto" in t for t in texts()): break
-    back(); key("KEYCODE_DPAD_RIGHT"); time.sleep(1)
+    back(); find("PELÍCULAS" if _ > 99 else "Danny Mamba"); key("KEYCODE_DPAD_LEFT"); time.sleep(1.5)
 shot("b-aspecto"); tap("Puerto Rico"); time.sleep(1); shot("c-aspecto-pr"); adb("shell", "input", "swipe", "500", "1900", "500", "500", "500"); time.sleep(1); shot("d-interruptores")
 tap("Fuentes"); find("Añadir fuente"); field = next(c for _, c, e in nodes() if e); adb("shell", "input", "tap", *map(str, field)); time.sleep(1)
 adb("shell", "input", "text", "http://10.0.2.2:8099/addon/manifest.json"); key("KEYCODE_ENTER"); find("Addon de prueba añadida")
