@@ -247,7 +247,7 @@ def escapes(screen):
 
 
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("ficha")
-key("KEYCODE_DPAD_UP"); time.sleep(0.8); assert focused().startswith("Volver"); key("KEYCODE_DPAD_CENTER"); find("Tendencias"); back()
+key("KEYCODE_DPAD_UP"); time.sleep(0.8); assert focused().startswith("Volver"); key("KEYCODE_DPAD_CENTER"); find("Doce faros"); assert not any(t == "Guardar" for t, _, _ in nodes()), "La flecha no volvió"; back()
 find("SERIES")
 key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
 
