@@ -67,6 +67,10 @@ import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.TicketShape
 import com.cinepr.app.ui.PuertoRicoFlag
+import com.cinepr.app.ui.Scene
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import com.cinepr.app.ui.Signature
 import com.cinepr.app.ui.Type
 import com.cinepr.app.ui.isWide
@@ -182,9 +186,24 @@ private fun Look() {
             tr("Giro de la rueda, profundidad y transiciones. Apágalas si la TV va lenta.", "Wheel spin, depth and transitions. Turn them off if your TV feels slow."),
             settings.animations,
         ) { on -> update { it.copy(animations = on) } }
+        if (settings.animations) Toggle(
+            tr("Entrada animada", "Animated intro"),
+            tr("La marquesina que se enciende al abrir. Cualquier botón la salta.", "The marquee that lights up on launch. Any button skips it."),
+            settings.intro,
+        ) { on -> update { it.copy(intro = on) } }
+        if (settings.animations && settings.intro) Toggle(
+            tr("Canto del coquí", "Coquí song"),
+            tr("Suena con la entrada.", "Plays with the intro."),
+            settings.introSound,
+        ) { on -> update { it.copy(introSound = on) } }
         Toggle(
-            tr("Fondo con pósters", "Poster background"),
-            tr("Imágenes de tendencias que cambian cada 8 segundos.", "Trending artwork that changes every 8 seconds."),
+            tr("Protector de pantalla", "Screensaver"),
+            tr("Escenas y la hora tras 3 minutos sin tocar nada.", "Scenes and the time after 3 idle minutes."),
+            settings.screensaver,
+        ) { on -> update { it.copy(screensaver = on) } }
+        Toggle(
+            tr("Fondo con imágenes", "Image background"),
+            tr("Cambian cada 8 segundos. Son de tendencias o, con el tema Puerto Rico, de la isla.", "They change every 8 seconds: trending titles or, with the Puerto Rico theme, the island."),
             settings.posterBackground,
         ) { on -> update { it.copy(posterBackground = on) } }
         Toggle(
@@ -208,7 +227,8 @@ private fun ThemeTicket(t: Palette, selected: Boolean, onClick: () -> Unit) {
             .perforation(0.66f, t.ink.copy(alpha = 0.5f), 18.dp),
     ) {
         Box(Modifier.fillMaxWidth().weight(0.66f).background(t.room), contentAlignment = Alignment.Center) {
-            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
+            if (t.scenes) Image(painterResource(Scene.SAN_JUAN.image(true)), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
                 t.reel.take(4).forEach { Box(Modifier.size(36.dp).background(it, CircleShape)) }
             }
         }

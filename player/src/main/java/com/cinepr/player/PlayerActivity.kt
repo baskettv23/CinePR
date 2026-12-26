@@ -3,16 +3,19 @@ package com.cinepr.player
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -85,6 +88,13 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var renderers: ShiftedRenderersFactory
     private lateinit var panel: SubtitlePanel
     private var look = AppSettings()
+    private lateinit var sleepButton: TextView
+    private lateinit var sleepCard: TextView
+
+    /** Momento en que se detiene, en tiempo desde el arranque del equipo; 0 = sin apagado. */
+    private var sleepAt = 0L
+    private var sleepAfterEpisode = false
+    private var swallowing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,6 +126,7 @@ class PlayerActivity : ComponentActivity() {
                     if (++seconds % 10 == 0) saveProgress()
                 }
                 watchForNext()
+                watchSleep()
             }
         }
     }
@@ -148,7 +159,7 @@ class PlayerActivity : ComponentActivity() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     saveProgress()
-                    if (session?.nextLabel != null && !nextCancelled) playNext() else finish()
+                    if (session?.nextLabel != null && !nextCancelled && !sleepAfterEpisode) playNext() else finish()
                 }
             }
 
@@ -216,7 +227,7 @@ class PlayerActivity : ComponentActivity() {
     private fun watchForNext() {
         val label = session?.nextLabel
         nextButton.visibility = if (label != null) View.VISIBLE else View.GONE
-        if (label == null || nextCancelled || switching?.isActive == true || player.duration <= 0) return
+        if (label == null || nextCancelled || sleepAfterEpisode || switching?.isActive == true || player.duration <= 0) return
         val left = player.duration - player.currentPosition
         if (left < PREPARE_MS && preparing == null) prepareNext()
         if (left < ANNOUNCE_MS && player.isPlaying) {
@@ -228,6 +239,57 @@ class PlayerActivity : ComponentActivity() {
         } else if (left >= ANNOUNCE_MS) {
             nextCard.visibility = View.GONE
         }
+    }
+
+    // ---------- Apagado automático ----------
+
+    private fun chooseSleep() {
+        val minutes = listOfNotNull(1.takeIf { applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }, 15, 30, 45, 60, 90)
+        val episode = session?.nextLabel != null
+        val labels = listOf(tr("No apagar", "Off")) + minutes.map { tr("En $it minutos", "In $it minutes") } +
+            listOfNotNull(tr("Al terminar este episodio", "When this episode ends").takeIf { episode })
+        choose(labels, if (sleepAfterEpisode) labels.lastIndex else if (sleepAt == 0L) 0 else -1) { which ->
+            sleepAfterEpisode = episode && which == labels.lastIndex
+            sleepAt = if (which in 1..minutes.size) SystemClock.elapsedRealtime() + minutes[which - 1] * 60_000L else 0L
+            if (sleepAfterEpisode) nextCard.visibility = View.GONE
+            watchSleep()
+        }
+    }
+
+    private fun watchSleep() {
+        val left = sleepAt - SystemClock.elapsedRealtime()
+        sleepButton.text = when {
+            sleepAfterEpisode -> tr("Apagado al final", "Sleep at end")
+            sleepAt == 0L -> tr("Apagado", "Sleep")
+            else -> tr("Apagado ${left.coerceAtLeast(0) / 60_000 + 1} min", "Sleep ${left.coerceAtLeast(0) / 60_000 + 1} min")
+        }
+        if (sleepAt != 0L && left <= 0) {
+            saveProgress()
+            player.pause()
+            finish()
+            return
+        }
+        val warn = sleepAt != 0L && left < SLEEP_WARN_MS
+        if (warn) sleepCard.text = tr("Se detendrá en ${left / 1000 + 1} s", "Stopping in ${left / 1000 + 1} s") + "\n" + tr("Pulsa cualquier botón para seguir viendo", "Press any button to keep watching")
+        sleepCard.visibility = if (warn) View.VISIBLE else View.GONE
+    }
+
+    /** Con el aviso en pantalla, cualquier pulsación significa que alguien sigue ahí. */
+    private fun stillAwake(down: Boolean, up: Boolean): Boolean {
+        if (down && sleepCard.visibility == View.VISIBLE) {
+            sleepAt = 0L
+            watchSleep()
+            swallowing = true
+            return true
+        }
+        if (!swallowing) return false
+        if (up) swallowing = false
+        return true
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val a = event.actionMasked
+        return stillAwake(a == MotionEvent.ACTION_DOWN, a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) || super.dispatchTouchEvent(event)
     }
 
     private fun prepareNext(): Deferred<PlayItem?> {
@@ -322,6 +384,8 @@ class PlayerActivity : ComponentActivity() {
         bar.addView(button(tr("Subtítulos", "Subtitles")) { openPanel() })
         bar.addView(button(tr("Velocidad", "Speed")) { chooseSpeed() })
         bar.addView(button(tr("Pantalla", "Screen")) { nextAspect() })
+        sleepButton = button(tr("Apagado", "Sleep")) { chooseSleep() }
+        bar.addView(sleepButton)
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
 
         message = label("", 18f).apply {
@@ -360,6 +424,13 @@ class PlayerActivity : ComponentActivity() {
             panel,
             FrameLayout.LayoutParams(dp(330), WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(24), dp(20), dp(24), dp(20)) },
         )
+        sleepCard = label("", 17f).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(22), dp(16), dp(22), dp(16))
+            background = focusable(0xF0181818.toInt())
+            visibility = View.GONE
+        }
+        root.addView(sleepCard, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(88) })
         root.addView(message, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
         view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { bar.visibility = it })
@@ -501,6 +572,7 @@ class PlayerActivity : ComponentActivity() {
 
     /** PlayerView gestiona flechas, OK y teclas multimedia; con los controles ocultos, OK los muestra. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (stillAwake(event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK && panel.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP) closePanel()
             return true
@@ -564,6 +636,7 @@ class PlayerActivity : ComponentActivity() {
         /** Se empieza a buscar el siguiente dos minutos y medio antes del final. */
         private const val PREPARE_MS = 150_000L
         private const val ANNOUNCE_MS = 25_000L
+        private const val SLEEP_WARN_MS = 30_000L
 
         fun intent(context: Context, item: PlayItem, accent: Int): Intent =
             Intent(context, PlayerActivity::class.java)

@@ -30,4 +30,20 @@ class CoreTest {
         assertEquals(80L, r.watching.single().positionMs)
         assertEquals(setOf("movie:8", "movie:9"), r.seen)
     }
+
+    @Test
+    fun recomiendaSegunLoUltimoSinRepetirLoVisto() {
+        fun t(id: Int, type: MediaType = MediaType.TV) = Title(id, type, "t$id")
+        val d = LibraryData(
+            watching = listOf(
+                WatchEntry("tv:1:1:1", t(1), 1, 1, positionMs = 9, updatedAt = 5),
+                WatchEntry("tv:2:1:1", t(2), 1, 1, positionMs = 9, updatedAt = 8),
+                WatchEntry("tv:3:1:1", t(3), 1, 1, positionMs = 0, updatedAt = 9),
+            ),
+            seen = setOf("tv:4:1:2", "movie:5"),
+        )
+        assertEquals(2, d.lastWatched(MediaType.TV)?.id)
+        assertEquals(null, d.lastWatched(MediaType.MOVIE))
+        assertEquals(listOf(5, 40), d.unwatched(listOf(t(1), t(4), t(5), t(40), t(40))).map { it.id })
+    }
 }

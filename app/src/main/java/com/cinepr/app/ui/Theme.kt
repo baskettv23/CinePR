@@ -45,6 +45,8 @@ data class Palette(
     val second: Color,
     val reel: List<Color>,
     val light: Boolean = false,
+    /** El fondo son las ilustraciones de [Scene] en vez de pósters. */
+    val scenes: Boolean = false,
 ) {
     val name: String get() = tr(nameEs, nameEn)
 
@@ -81,6 +83,15 @@ object Palettes {
         reel = listOf(0xFFB4E04A, 0xFFF2A65A, 0xFF7CCB8C, 0xFFE9D65A, 0xFF5FB59A, 0xFFE07A5F, 0xFFC9E58F, 0xFF8FB8D8, 0xFFE3B0C0).map { Color(it) },
     )
 
+    /** La bandera: azul de noche, blanco y rojo, con las fachadas del Viejo San Juan en la rueda. */
+    val puertoRico = Palette(
+        "puertorico", "Puerto Rico", "Puerto Rico",
+        room = Color(0xFF071A3D), roomRaised = Color(0xFF122C5C), text = Color(0xFFFFFFFF), muted = Color(0xFFB4C6E6),
+        paper = Color(0xFFF7F8FC), ink = Color(0xFF0A1F44), accent = Color(0xFFFF4356), onAccent = Color(0xFF250006), second = Color(0xFFFFE08A),
+        reel = listOf(0xFFFF4356, 0xFFF7F8FC, 0xFF6BA6FF, 0xFFF2B632, 0xFF45B8B0, 0xFFF08CA0, 0xFF9CC7FF, 0xFFEF8A3A, 0xFF8CC57A).map { Color(it) },
+        scenes = true,
+    )
+
     /** Tanda de la tarde: el único tema claro. */
     val matine = Palette(
         "matine", "Matiné", "Matinee",
@@ -98,7 +109,7 @@ object Palettes {
         reel = listOf(0xFFFFD23F, 0xFFE8E8E8, 0xFFFF9F6B, 0xFFB9D7EA, 0xFFD6E8A0, 0xFFF2B5C4, 0xFFC9C2F0, 0xFF9FE0CF, 0xFFE3CDB0).map { Color(it) },
     )
 
-    val all = listOf(flamboyan, bahia, coqui, matine, apagon)
+    val all = listOf(puertoRico, flamboyan, bahia, coqui, matine, apagon)
     fun byId(id: String) = all.firstOrNull { it.id == id } ?: flamboyan
 }
 

@@ -51,6 +51,11 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 ## Uso
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
+- **Entrada animada**: una marquesina que se enciende al abrir, con el canto del coquí (sonido sintetizado para la app). Se salta con cualquier botón y se apaga en Ajustes > Aspecto.
+- **Protector de pantalla**: tras 3 minutos sin tocar nada, escenas de tendencias con la hora. No mantiene la TV encendida.
+- **Tema Puerto Rico**: colores de la bandera e ilustraciones propias del Viejo San Juan, El Yunque, la playa y la bahía bioluminiscente.
+- **Porque viste…**: en Películas y Series, recomendaciones de TMDb a partir de lo último que se vio.
+- **Apagado automático**: en el reproductor, por tiempo o al terminar el episodio. Detiene el vídeo; apagar la TV depende de su propio ajuste.
 - **Torrents sin servicio**: apagado de fábrica. Este equipo baja el torrent mientras lo ves (con [libtorrent4j](https://github.com/aldenml/libtorrent4j), licencia MIT) y lo borra al terminar. Se usa si no hay ningún servicio conectado o si se elige «Torrents directos» en Ajustes > Debrid > «Usar primero». **Tu IP queda visible para quienes comparten ese torrent y tú también compartes mientras lo ves**: úsalo solo con contenido que tengas derecho a descargar.
 - **Continuar**: el primer boleto del menú es lo último que dejaste a medias, o el episodio que toca. Con un clic busca el mejor enlace y lo pone por donde ibas. Se quita desde la ficha.
 - **Fondo**: imágenes de tendencias que cambian cada 8 segundos. Se apaga en Ajustes, «Aspecto». **Salir** cierra la app.

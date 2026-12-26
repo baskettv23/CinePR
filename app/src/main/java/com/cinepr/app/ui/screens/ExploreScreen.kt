@@ -4,16 +4,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,10 +27,12 @@ import com.cinepr.app.AppContainer
 import com.cinepr.app.ui.Choice
 import com.cinepr.app.ui.Loading
 import com.cinepr.app.ui.LocalContainer
+import com.cinepr.app.ui.LocalPalette
 import com.cinepr.app.ui.Notice
 import com.cinepr.app.ui.PosterTicket
 import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
+import com.cinepr.app.ui.Type
 import com.cinepr.core.MediaType
 import com.cinepr.core.Outcome
 import com.cinepr.core.Title
@@ -38,6 +44,10 @@ import com.cinepr.metadata.TmdbGenre
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -88,6 +98,9 @@ class TitlePager(private val vm: ViewModel, private val load: suspend (Int) -> O
 
 data class ExploreFilter(val catalog: Catalog = Catalog.TRENDING, val genre: Int? = null)
 
+/** Recomendaciones de TMDb a partir de lo último visto. */
+data class Because(val name: String, val items: List<Title>)
+
 class ExploreViewModel(private val container: AppContainer, private val type: MediaType) : ViewModel() {
     private val _filter = MutableStateFlow(ExploreFilter())
     val filter = _filter.asStateFlow()
@@ -95,7 +108,21 @@ class ExploreViewModel(private val container: AppContainer, private val type: Me
     val genres = _genres.asStateFlow()
     val pager = TitlePager(this) { page -> _filter.value.let { container.metadata.catalog(type, it.catalog, it.genre, page) } }
 
+    private val _because = MutableStateFlow<Because?>(null)
+    val because = _because.asStateFlow()
+
     init {
+        viewModelScope.launch {
+            combine(container.refreshTick, container.library.data.map { it.lastWatched(type) }.distinctUntilChangedBy { it?.key }) { _, last -> last }
+                .collectLatest { last ->
+                    _because.value = null
+                    // En el perfil de niños no: estas recomendaciones no pasan por el filtro de edad.
+                    if (last == null || container.profiles.current.kids) return@collectLatest
+                    val similar = container.metadata.detail(type, last.id).getOrNull()?.similar.orEmpty()
+                    val items = container.library.data.value.unwatched(similar).filter { it.poster != null }.take(12)
+                    if (items.size >= 3) _because.value = Because(last.name, items)
+                }
+        }
         viewModelScope.launch {
             container.refreshTick.collect {
                 pager.reset()
@@ -118,6 +145,7 @@ fun ExploreScreen(type: MediaType, go: (String) -> Unit, back: () -> Unit, updat
     val grid by vm.pager.state.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val genres by vm.genres.collectAsStateWithLifecycle()
+    val because by vm.because.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(if (type == MediaType.MOVIE) tr("Películas", "Movies") else "Series", back, update)
@@ -141,6 +169,15 @@ fun ExploreScreen(type: MediaType, go: (String) -> Unit, back: () -> Unit, updat
                             Choice(g.name, filter.genre == g.id) { vm.set(filter.copy(genre = g.id)) }
                         }
                     }
+                }
+                val b = because
+                if (b != null && filter == ExploreFilter()) {
+                    val p = LocalPalette.current
+                    Text(tr("Porque viste ${b.name}", "Because you watched ${b.name}"), style = Type.section, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                    LazyRow(contentPadding = PaddingValues(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(b.items, key = { it.key }) { t -> PosterTicket(t, Modifier.width(120.dp)) { go(Routes.detail(t)) } }
+                    }
+                    Text(tr("Tendencias", "Trending"), style = Type.section, color = p.text)
                 }
             }
         }

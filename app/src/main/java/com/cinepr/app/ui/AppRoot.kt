@@ -137,7 +137,7 @@ fun AppRoot() {
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val veil = when {
         !settings.posterBackground || route == null -> 1f
-        route == Routes.WHEEL -> 0.5f
+        route == Routes.WHEEL -> if (p.scenes) 0.34f else 0.5f
         // Las fichas ya tienen su propia imagen, y el QR necesita un fondo liso.
         route.startsWith("detail/") || route.startsWith("saga/") || route == Routes.RECEIVE -> 1f
         else -> 0.86f
@@ -204,6 +204,11 @@ fun AppRoot() {
         }
         if (showUpdates) UpdateDialog(updates) { showUpdates = false }
     }
+    val curtain = LocalCurtain.current
+    // El QR se lee con otro equipo, y la búsqueda de fuentes puede tardar: ahí no se tapa nada.
+    WatchIdle(curtain, paused = !settings.screensaver || route == null || route == Routes.RECEIVE || route.startsWith("streams/") || route.startsWith("send"))
+    if (curtain.saver) Screensaver(curtain::open)
+    if (curtain.intro) Intro(curtain::open)
 }
 
 private val titleArgs = listOf(

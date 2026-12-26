@@ -22,6 +22,15 @@ data class LibraryData(
     /** Claves de lo ya visto: "movie:19" o "tv:1399:1:2". */
     val seen: Set<String> = emptySet(),
 ) {
+    /** Lo último que se vio de verdad, para recomendar a partir de ello. */
+    fun lastWatched(type: MediaType): Title? = watching.filter { it.title.type == type && it.positionMs > 0 }.maxByOrNull { it.updatedAt }?.title
+
+    /** Quita lo empezado y lo ya visto, también si solo se vio algún episodio. */
+    fun unwatched(list: List<Title>): List<Title> {
+        val started = watching.map { it.title.key }.toSet()
+        return list.distinctBy { it.key }.filter { t -> t.key !in started && seen.none { it == t.key || it.startsWith(t.key + ":") } }
+    }
+
     /** Une dos listas. De lo que está a medias en las dos, vale lo más reciente. */
     fun merge(other: LibraryData) = LibraryData(
         saved = (saved + other.saved).distinctBy { it.key },

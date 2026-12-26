@@ -2,6 +2,8 @@ package com.cinepr.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,7 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.cinepr.app.ui.AppRoot
 import com.cinepr.app.ui.CineTheme
+import com.cinepr.app.ui.Curtain
 import com.cinepr.app.ui.LocalContainer
+import com.cinepr.app.ui.LocalCurtain
 import com.cinepr.app.ui.LocalSettings
 import com.cinepr.app.ui.SteadyScroll
 import com.cinepr.core.Lang
@@ -21,6 +25,8 @@ import com.cinepr.core.Network
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private lateinit var curtain: Curtain
+
     @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,12 +44,27 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) container.pendingLink.value = intent?.data
+        val initial = container.initial
+        // En las pruebas se puede acortar la espera del protector.
+        val idle = if (BuildConfig.DEBUG) intent?.getIntExtra("reposo", 0) ?: 0 else 0
+        curtain = Curtain(
+            intro = savedInstanceState == null && intent?.data == null && initial.intro && initial.animations,
+            idleMs = if (idle > 0) idle * 1_000L else Curtain.IDLE_MS,
+        )
         setContent {
             val settings by container.settings.flow.collectAsStateWithLifecycle(container.initial)
-            CompositionLocalProvider(LocalContainer provides container, LocalSettings provides settings, LocalBringIntoViewSpec provides SteadyScroll) {
+            CompositionLocalProvider(LocalContainer provides container, LocalSettings provides settings, LocalCurtain provides curtain, LocalBringIntoViewSpec provides SteadyScroll) {
                 CineTheme(settings.theme) { AppRoot() }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        curtain.intercept(event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP) || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val a = event.actionMasked
+        return curtain.intercept(a == MotionEvent.ACTION_DOWN, a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) || super.dispatchTouchEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

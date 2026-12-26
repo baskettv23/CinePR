@@ -40,6 +40,11 @@ data class AppSettings(
     val localTorrents: Boolean = false,
     /** Fondo de la app con imágenes que van cambiando. */
     val posterBackground: Boolean = true,
+    /** Marquesina al abrir la app, y el canto del coquí con ella. */
+    val intro: Boolean = true,
+    val introSound: Boolean = true,
+    /** Escenas a pantalla completa tras un rato sin tocar nada. */
+    val screensaver: Boolean = true,
     /** Posiciones en las listas de [SubtitleLook]. */
     val subtitleSize: Int = 1,
     val subtitleColor: Int = 0,
@@ -70,6 +75,9 @@ class SettingsStore(private val context: Context) {
             p[RELEASE_ALERTS] = s.releaseAlerts
             p[LOCAL_TORRENTS] = s.localTorrents
             p[POSTER_BACKGROUND] = s.posterBackground
+            p[INTRO] = s.intro
+            p[INTRO_SOUND] = s.introSound
+            p[SCREENSAVER] = s.screensaver
             p[SUB_SIZE] = s.subtitleSize
             p[SUB_COLOR] = s.subtitleColor
             p[SUB_BOX] = s.subtitleBox
@@ -95,6 +103,9 @@ class SettingsStore(private val context: Context) {
             releaseAlerts = p[RELEASE_ALERTS] ?: d.releaseAlerts,
             localTorrents = p[LOCAL_TORRENTS] ?: d.localTorrents,
             posterBackground = p[POSTER_BACKGROUND] ?: d.posterBackground,
+            intro = p[INTRO] ?: d.intro,
+            introSound = p[INTRO_SOUND] ?: d.introSound,
+            screensaver = p[SCREENSAVER] ?: d.screensaver,
             subtitleSize = p[SUB_SIZE] ?: d.subtitleSize,
             subtitleColor = p[SUB_COLOR] ?: d.subtitleColor,
             subtitleBox = p[SUB_BOX] ?: d.subtitleBox,
@@ -118,6 +129,9 @@ class SettingsStore(private val context: Context) {
         val SUB_COLOR = intPreferencesKey("subtitle_color")
         val SUB_BOX = intPreferencesKey("subtitle_box")
         val POSTER_BACKGROUND = booleanPreferencesKey("poster_background")
+        val INTRO = booleanPreferencesKey("intro")
+        val INTRO_SOUND = booleanPreferencesKey("intro_sound")
+        val SCREENSAVER = booleanPreferencesKey("screensaver")
         val LOCAL_TORRENTS = booleanPreferencesKey("local_torrents")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")
         val RICH_POSTERS = booleanPreferencesKey("rich_posters")

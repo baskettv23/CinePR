@@ -67,21 +67,23 @@ fun PosterBackdrop(veil: Float) {
     val owner = LocalLifecycleOwner.current
     val animate = LocalSettings.current.animations
     val room = LocalPalette.current.room
+    val scenes = LocalPalette.current.scenes
     val vm: BackdropViewModel = viewModel { BackdropViewModel(container) }
     val titles by vm.titles.collectAsStateWithLifecycle()
     // Vertical: el póster. Apaisado (TV): la imagen ancha, que llena la pantalla sin recortes raros.
     val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-    var shown by rememberSaveable(wide) { mutableStateOf<String?>(null) }
+    var shown by rememberSaveable(wide, scenes) { mutableStateOf<Any?>(null) }
     val visible = veil < 1f
 
-    LaunchedEffect(titles, wide, visible) {
-        if (titles.isEmpty() || !visible) return@LaunchedEffect
+    LaunchedEffect(titles, wide, visible, scenes) {
+        if ((titles.isEmpty() && !scenes) || !visible) return@LaunchedEffect
         // Con la app en segundo plano o un vídeo delante, se detiene.
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var i = 0
             while (true) {
-                val t = titles[i++ % titles.size]
-                val url = container.metadata.image(if (wide) t.backdrop else t.poster, if (wide) "w1280" else "w780")
+                val url: Any? = if (scenes) Scene.entries[i % Scene.entries.size].image(wide)
+                else titles[i % titles.size].let { container.metadata.image(if (wide) it.backdrop else it.poster, if (wide) "w1280" else "w780") }
+                i++
                 // Se carga antes de cambiar, para que el fundido no pase por una imagen vacía.
                 if (context.imageLoader.execute(ImageRequest.Builder(context).data(url).build()) is SuccessResult) shown = url
                 delay(SECONDS * 1_000L)
