@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +40,7 @@ import com.cinepr.app.AppContainer
 import com.cinepr.app.ui.Choice
 import com.cinepr.app.ui.CineButton
 import com.cinepr.app.ui.CineField
-import com.cinepr.app.ui.IconButtonBox
+import com.cinepr.app.ui.BackOverImage
 import com.cinepr.app.ui.Loading
 import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalPalette
@@ -54,6 +53,7 @@ import com.cinepr.app.ui.Type
 import com.cinepr.app.ui.backdrop
 import com.cinepr.app.ui.isWide
 import com.cinepr.app.ui.marqueeStyle
+import com.cinepr.app.ui.usingKeys
 import com.cinepr.core.MediaType
 import com.cinepr.core.Outcome
 import com.cinepr.core.Title
@@ -220,8 +220,8 @@ fun SagaScreen(key: String, go: (String) -> Unit, back: () -> Unit) {
     val vm: SagaViewModel = viewModel { SagaViewModel(container, key) }
     val state by vm.state.collectAsStateWithLifecycle()
     val library by container.library.data.collectAsStateWithLifecycle()
-    val p = LocalPalette.current
     val side = if (isWide()) 48.dp else 16.dp
+    val keys = usingKeys()
 
     Box(Modifier.fillMaxSize()) {
         when (val r = state) {
@@ -234,7 +234,12 @@ fun SagaScreen(key: String, go: (String) -> Unit, back: () -> Unit) {
                     contentPadding = PaddingValues(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { SagaHeader(saga, library.seen, side, go) }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box {
+                            SagaHeader(saga, library.seen, side, go)
+                            if (keys) BackOverImage(back)
+                        }
+                    }
                     itemsIndexed(saga.movies, key = { _, m -> m.title.id }) { i, m ->
                         val seen = library.watching.firstOrNull { it.title.key == m.title.key }?.fraction?.takeIf { it > 0 }
                         val done = m.title.key in library.seen
@@ -245,10 +250,7 @@ fun SagaScreen(key: String, go: (String) -> Unit, back: () -> Unit) {
                 }
             }
         }
-        IconButtonBox(
-            Icons.AutoMirrored.Filled.ArrowBack, tr("Volver", "Back"),
-            Modifier.padding(8.dp).background(p.room.copy(alpha = 0.7f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)), onClick = back,
-        )
+        if (!keys || state !is Outcome.Ok) BackOverImage(back)
     }
 }
 

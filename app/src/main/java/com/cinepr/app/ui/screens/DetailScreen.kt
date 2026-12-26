@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
@@ -41,10 +40,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +54,7 @@ import com.cinepr.app.AppContainer
 import com.cinepr.app.ui.ButtonStyle
 import com.cinepr.app.ui.Choice
 import com.cinepr.app.ui.CineButton
-import com.cinepr.app.ui.IconButtonBox
+import com.cinepr.app.ui.BackOverImage
 import com.cinepr.app.ui.Loading
 import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalPalette
@@ -71,6 +68,7 @@ import com.cinepr.app.ui.backdrop
 import com.cinepr.app.ui.isWide
 import com.cinepr.app.ui.poster
 import com.cinepr.app.ui.press
+import com.cinepr.app.ui.usingKeys
 import com.cinepr.core.MediaType
 import com.cinepr.core.Outcome
 import com.cinepr.core.WatchEntry
@@ -150,6 +148,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
     val kids = container.profiles.current.kids
     val d = state.detail
     val side = if (isWide()) 48.dp else 20.dp
+    val keys = usingKeys()
 
     Box(Modifier.fillMaxSize()) {
         when {
@@ -158,7 +157,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
                 contentPadding = PaddingValues(bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
-                item { Hero(d, state.extra, library.saved.any { it.key == d.title.key }, d.title.key in library.seen, library.watching.any { it.title.key == d.title.key }, kids, side, go) }
+                item { Hero(d, state.extra, library.saved.any { it.key == d.title.key }, d.title.key in library.seen, library.watching.any { it.title.key == d.title.key }, kids, side, go, back.takeIf { keys }) }
                 item { About(d, state.extra, Modifier.padding(horizontal = side)) }
                 if (d.seasons.isNotEmpty()) {
                     item {
@@ -198,10 +197,7 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
             )
             else -> Loading(Modifier.align(Alignment.Center))
         }
-        IconButtonBox(
-            Icons.AutoMirrored.Filled.ArrowBack, tr("Volver", "Back"),
-            Modifier.padding(8.dp).background(LocalPalette.current.room.copy(alpha = 0.7f), RoundedCornerShape(8.dp)), onClick = back,
-        )
+        if (!keys || d == null) BackOverImage(back)
     }
 }
 
@@ -210,13 +206,13 @@ fun playKey(type: MediaType, id: Int, season: Int?, episode: Int?) =
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolean, started: Boolean, kids: Boolean, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit) {
+private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolean, started: Boolean, kids: Boolean, side: androidx.compose.ui.unit.Dp, go: (String) -> Unit, onBack: (() -> Unit)?) {
     val p = LocalPalette.current
     val container = LocalContainer.current
     val wide = isWide()
     // Con mando, la ficha se abre sobre su acción principal y no sobre "Volver".
     val first = remember { FocusRequester() }
-    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val keys = usingKeys()
     LaunchedEffect(Unit) { if (keys) runCatching { first.requestFocus() } }
     Box {
         AsyncImage(
@@ -283,6 +279,7 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolea
             }
             ScoreTicket(d, extra)
         }
+        onBack?.let { BackOverImage(it) }
     }
 }
 

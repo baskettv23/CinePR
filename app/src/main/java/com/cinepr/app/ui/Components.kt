@@ -189,6 +189,22 @@ fun IconButtonBox(icon: ImageVector, label: String, modifier: Modifier = Modifie
     ) { Icon(icon, null, tint = p.text, modifier = Modifier.size(24.dp)) }
 }
 
+/** Se está usando un mando o un teclado, no los dedos. */
+@Composable
+fun usingKeys(): Boolean = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+
+/**
+ * "Volver" sobre una portada. Flotando encima de una lista, el mando entra en ella y no sabe salir;
+ * por eso, con mando, va dentro de la lista, y con los dedos flota para tenerla siempre a mano.
+ */
+@Composable
+fun BackOverImage(onBack: () -> Unit) {
+    IconButtonBox(
+        Icons.AutoMirrored.Filled.ArrowBack, tr("Volver", "Back"),
+        Modifier.padding(8.dp).background(LocalPalette.current.room.copy(alpha = 0.7f), ButtonShape), onClick = onBack,
+    )
+}
+
 /** Opción que se marca: filtros, orden, temporadas, ajustes. */
 @Composable
 fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {

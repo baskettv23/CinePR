@@ -221,7 +221,33 @@ shot("47-tv-fondo"); time.sleep(9); shot("48-tv-fondo-cambia")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
 key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("12-tv-series")
-key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha"); back(); back()
+key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha")
+
+
+def focused():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    xml = adb("shell", "cat", "/sdcard/ui.xml")
+    out = [m[0] for m in re.finditer(r"<node [^>]*>", xml) if ' focused="true"' in m[0]]
+    if not out: return "nada"
+    m = out[-1]; i = xml.index(m)
+    names = re.findall(r'(?:text|content-desc)="([^"]+)"', xml[i:i + 1500])
+    return (names[0] if names else "?") + " " + re.search(r'bounds="([^"]*)"', m)[1]
+
+
+def escapes(screen):
+    """Llega a la flecha de volver con el mando y comprueba que se puede salir de ella."""
+    for _ in range(12):
+        if focused().startswith("Volver"):
+            break
+        key("KEYCODE_DPAD_UP"); time.sleep(0.6)
+    where = focused(); assert where.startswith("Volver"), f"{screen}: no se llega a la flecha, sino a {where}"
+    shot("69-flecha-" + screen)
+    key("KEYCODE_DPAD_DOWN"); time.sleep(0.8); where = focused(); print("foco", screen, "abajo", where, flush=True)
+    assert where != "nada" and not where.startswith("Volver"), f"{screen}: el mando se queda atrapado en la flecha"
+
+
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("ficha")
+key("KEYCODE_DPAD_UP"); time.sleep(0.8); assert focused().startswith("Volver"); key("KEYCODE_DPAD_CENTER"); find("Tendencias"); back()
 find("SERIES")
 key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
 
@@ -238,7 +264,7 @@ for _ in range(4):
     print("se movieron", moved, "de", len(before), flush=True)
     assert len(before) > 5 and len(moved) <= 2, "La lista salta al cambiar de póster"
 shot("46-tv-quieta-despues")
-key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); back(); back(); find("SAGAS")
+key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("saga"); back(); back(); find("SAGAS")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
 key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
