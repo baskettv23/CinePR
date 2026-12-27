@@ -21,7 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -37,8 +41,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cinepr.app.R
+import kotlinx.coroutines.delay
 
-private const val INTRO_MS = 3_000
+private const val INTRO_MS = 7_000
 
 /** Tramo de la entrada entre [from] y [to], de 0 a 1. */
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
@@ -50,15 +55,20 @@ fun Intro(onEnd: () -> Unit) {
     val p = LocalPalette.current
     val wide = isWide()
     val t = remember { Animatable(0f) }
+    var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        // Al abrir, la app aún está cargando y se saltaría imágenes: se espera a que dibuje con soltura.
+        repeat(10) { withFrameNanos { } }
+        delay(400)
+        ready = true
         t.animateTo(1f, tween(INTRO_MS, easing = LinearEasing))
         onEnd()
     }
-    if (LocalSettings.current.introSound) CoquiSound()
+    if (ready && LocalSettings.current.introSound) CoquiSound()
 
     Box(
         Modifier.fillMaxSize().clearAndSetSemantics { }.graphicsLayer {
-            val out = part(t.value, 0.88f, 1f)
+            val out = part(t.value, 0.9f, 1f)
             alpha = 1f - out
             scaleX = 1f + out * 0.12f
             scaleY = scaleX
@@ -83,13 +93,13 @@ fun Intro(onEnd: () -> Unit) {
                 "CINEPR".forEachIndexed { i, c ->
                     Text(
                         c.toString(), style = letters, color = if (i < 4) p.text else p.accent,
-                        modifier = Modifier.graphicsLayer { alpha = neon(t.value, 0.14f + i * 0.055f) },
+                        modifier = Modifier.graphicsLayer { alpha = neon(t.value, 0.12f + i * 0.06f) },
                     )
                 }
             }
             Row(
                 Modifier.graphicsLayer {
-                    val on = part(t.value, 0.52f, 0.64f)
+                    val on = part(t.value, 0.52f, 0.62f)
                     alpha = on
                     translationY = (1f - on) * 24.dp.toPx()
                 },
@@ -120,7 +130,7 @@ private fun DrawScope.bulbs(t: Float, color: Color) {
     val round = 2 * (w + h)
     val count = (round / 24.dp.toPx()).toInt() / 3 * 3
     val lit = part(t, 0.02f, 0.34f) * count
-    val step = (t * INTRO_MS / 130).toInt()
+    val step = (t * INTRO_MS / 240).toInt()
     for (i in 0 until count) {
         val d = round * i / count
         val at = when {
