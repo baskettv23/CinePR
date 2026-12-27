@@ -52,6 +52,10 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
 - **Entrada animada**: video de apertura propio de 12 segundos con música de orquesta original (instrumentos de [FluidR3 GM](https://packages.debian.org/fluid-soundfont-gm), licencia MIT). Se salta con cualquier botón y se apaga en Ajustes > Aspecto.
+- **Entradas de temporada**: en Navidad (1 dic a 14 ene), Reyes (5 a 7 ene) y Halloween (24 a 31 oct) la entrada cambia sola.
+- **Función de cine**: antes de cada película se abre el telón y sale su título, mientras el vídeo se carga detrás. No sale al reanudar.
+- **Fichas con vida**: cada ficha toma los colores de su póster y la imagen se mueve despacio con polvo de luz.
+- **Cartelera**: en Películas y Series, un cartel ancho va pasando los estrenos con su logo (de TMDb).
 - **Protector de pantalla**: tras 3 minutos sin tocar nada, escenas de tendencias con la hora. No mantiene la TV encendida.
 - **Tema Puerto Rico**: colores de la bandera e ilustraciones propias del Viejo San Juan, El Yunque, la playa y la bahía bioluminiscente.
 - **Porque viste…**: en Películas y Series, recomendaciones de TMDb a partir de lo último que se vio.

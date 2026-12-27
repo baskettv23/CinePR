@@ -46,6 +46,9 @@ def tmdb(path, q):
             d["next_episode_to_air"] = {"episode_number": 4, "season_number": 3, "air_date": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 86400 * 3))}
             d["seasons"] = [{"season_number": n, "episode_count": 8} for n in range(0, 4)]
         return d
+    if m := re.fullmatch(r"/(movie|tv)/(\d+)/images", path):
+        # Uno sin logo, para ver también el nombre escrito.
+        return {"logos": [] if int(m[2]) % 3 == 2 else [{"file_path": "/logo0.svg", "iso_639_1": "es"}, {"file_path": f"/logo{m[2]}.png", "iso_639_1": "es"}]}
     if path.startswith("/genre/"):
         return {"genres": [{"id": n, "name": g} for n, g in enumerate(["Acción", "Comedia", "Drama", "Misterio", "Terror"], 1)]}
     if m := re.fullmatch(r"/find/tt(\d+)", path):
@@ -72,6 +75,9 @@ def tmdb(path, q):
 
 
 def picture(name):
+    if name.startswith("/logo") or name.startswith("logo"):
+        im = Image.new("RGBA", (500, 160), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rounded_rectangle([4, 30, 496, 130], 24, outline="white", width=8); d.text((60, 48), "LOGO", fill="white", font_size=64)
+        out = io.BytesIO(); im.save(out, "PNG"); return out.getvalue()
     h = hashlib.md5(name.encode()).digest()
     w, ht = (780, 440) if name[1] in "bs" else (342, 513)
     im = Image.new("RGB", (w, ht), tuple(60 + b % 120 for b in h[:3]))

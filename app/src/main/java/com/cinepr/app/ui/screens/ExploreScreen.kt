@@ -3,7 +3,9 @@ package com.cinepr.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,7 +26,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cinepr.app.AppContainer
+import com.cinepr.app.ui.Billboard
 import com.cinepr.app.ui.Choice
+import com.cinepr.app.ui.Feature
 import com.cinepr.app.ui.Loading
 import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalPalette
@@ -42,11 +46,15 @@ import com.cinepr.metadata.Catalog
 import com.cinepr.metadata.TitlePage
 import com.cinepr.metadata.TmdbGenre
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -108,10 +116,22 @@ class ExploreViewModel(private val container: AppContainer, private val type: Me
     val genres = _genres.asStateFlow()
     val pager = TitlePager(this) { page -> _filter.value.let { container.metadata.catalog(type, it.catalog, it.genre, page) } }
 
+    /** Lo primero de la lista que tenga imagen ancha, con su logo. */
+    private val _features = MutableStateFlow<List<Feature>>(emptyList())
+    val features = _features.asStateFlow()
+
     private val _because = MutableStateFlow<Because?>(null)
     val because = _because.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            pager.state.map { s -> if (_filter.value == ExploreFilter()) s.items.filter { it.backdrop != null }.take(6) else null }
+                .filterNotNull().distinctUntilChangedBy { l -> l.map { it.key } }.collectLatest { list ->
+                    if (list.isEmpty()) return@collectLatest
+                    // Con todos los logos a la vez: si llegaran de uno en uno, el cartel cambiaría a la vista.
+                    _features.value = coroutineScope { list.map { t -> async { Feature(t, container.metadata.logo(type, t.id)) } }.awaitAll() }
+                }
+        }
         viewModelScope.launch {
             combine(container.refreshTick, container.library.data.map { it.lastWatched(type) }.distinctUntilChangedBy { it?.key }) { _, last -> last }
                 .collectLatest { last ->
@@ -145,6 +165,7 @@ fun ExploreScreen(type: MediaType, go: (String) -> Unit, back: () -> Unit, updat
     val grid by vm.pager.state.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val genres by vm.genres.collectAsStateWithLifecycle()
+    val features by vm.features.collectAsStateWithLifecycle()
     val because by vm.because.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
@@ -157,6 +178,10 @@ fun ExploreScreen(type: MediaType, go: (String) -> Unit, back: () -> Unit, updat
             onSettings = { go(Routes.settings("keys")) },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (filter == ExploreFilter() && features.isNotEmpty()) {
+                    Billboard(features) { go(Routes.detail(it)) }
+                    Spacer(Modifier.height(6.dp))
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(Catalog.entries) { c ->
                         Choice(catalogName(c), filter.catalog == c) { vm.set(filter.copy(catalog = c)) }

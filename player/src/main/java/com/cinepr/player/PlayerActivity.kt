@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
@@ -26,6 +27,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -95,6 +97,7 @@ class PlayerActivity : ComponentActivity() {
     private var sleepAt = 0L
     private var sleepAfterEpisode = false
     private var swallowing = false
+    private var preroll: Preroll? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +111,7 @@ class PlayerActivity : ComponentActivity() {
         hideSystemBars()
         buildUi()
         buildPlayer()
+        if (savedInstanceState == null) presentFilm()
         play(item, savedInstanceState?.getLong(POSITION))
         val store = SettingsStore(applicationContext)
         lifecycleScope.launch {
@@ -202,7 +206,8 @@ class PlayerActivity : ComponentActivity() {
         lastPosition = start
         player.setMediaItem(media, start)
         player.prepare()
-        player.playWhenReady = true
+        // Con el telón delante se va cargando, sin empezar.
+        player.playWhenReady = preroll == null
     }
 
     /** Subtítulos solo si el audio que suena no está en el idioma de la app. Se decide una vez por vídeo. */
@@ -239,6 +244,26 @@ class PlayerActivity : ComponentActivity() {
         } else if (left >= ANNOUNCE_MS) {
             nextCard.visibility = View.GONE
         }
+    }
+
+    // ---------- Función de cine ----------
+
+    private fun presentFilm() {
+        val video = intent.getIntExtra(CURTAIN, 0)
+        if (video == 0) return
+        val font = intent.getIntExtra(FONT, 0).takeIf { it != 0 }?.let { runCatching { ResourcesCompat.getFont(this, it) }.getOrNull() }
+        val film = Preroll(this, video, item.label, font) { endPreroll(start = true) }
+        preroll = film
+        addContentView(film, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private fun endPreroll(start: Boolean) {
+        val film = preroll ?: return
+        preroll = null
+        (film.parent as? ViewGroup)?.removeView(film)
+        if (!start) return
+        view.hideController()
+        player.play()
     }
 
     // ---------- Apagado automático ----------
@@ -279,6 +304,11 @@ class PlayerActivity : ComponentActivity() {
         if (down && sleepCard.visibility == View.VISIBLE) {
             sleepAt = 0L
             watchSleep()
+            swallowing = true
+            return true
+        }
+        if (down && preroll != null) {
+            endPreroll(start = true)
             swallowing = true
             return true
         }
@@ -572,7 +602,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** PlayerView gestiona flechas, OK y teclas multimedia; con los controles ocultos, OK los muestra. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (stillAwake(event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP)) return true
+        val leaving = event.keyCode == KeyEvent.KEYCODE_BACK && preroll != null
+        if (!leaving && stillAwake(event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK && panel.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP) closePanel()
             return true
@@ -614,6 +645,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (::player.isInitialized) {
+            endPreroll(start = false)
             saveProgress()
             player.pause()
         }
@@ -631,6 +663,8 @@ class PlayerActivity : ComponentActivity() {
         private const val SUBTITLES = "subtitles"
         private const val ACCENT = "accent"
         private const val LANGUAGE = "language"
+        private const val CURTAIN = "curtain"
+        private const val FONT = "font"
         private const val POSITION = "position"
 
         /** Se empieza a buscar el siguiente dos minutos y medio antes del final. */
@@ -638,11 +672,14 @@ class PlayerActivity : ComponentActivity() {
         private const val ANNOUNCE_MS = 25_000L
         private const val SLEEP_WARN_MS = 30_000L
 
-        fun intent(context: Context, item: PlayItem, accent: Int): Intent =
+        /** [curtain] es el vídeo que presenta la película, o 0; [font], la letra del título. */
+        fun intent(context: Context, item: PlayItem, accent: Int, curtain: Int = 0, font: Int = 0): Intent =
             Intent(context, PlayerActivity::class.java)
                 .putExtras(Bundle().also { writeItem(it, item) })
                 .putExtra(ACCENT, accent)
                 .putExtra(LANGUAGE, Lang.tag)
+                .putExtra(CURTAIN, curtain)
+                .putExtra(FONT, font)
 
         private fun writeItem(b: Bundle, i: PlayItem) {
             b.putStringArray(ITEM, arrayOf(i.url, i.label, i.playKey, i.ownLanguage.toString(), i.autoSubtitles.toString()))

@@ -150,6 +150,17 @@ data class TmdbEpisode(
 @Serializable
 data class TmdbSeason(val episodes: List<TmdbEpisode> = emptyList())
 
+/** Logo de un título: su nombre dibujado, con fondo transparente. [language] null = sin texto o universal. */
+@Serializable
+data class TmdbLogo(
+    @SerialName("file_path") val path: String = "",
+    @SerialName("iso_639_1") val language: String? = null,
+    @SerialName("vote_average") val votes: Double = 0.0,
+)
+
+@Serializable
+data class TmdbArt(val logos: List<TmdbLogo> = emptyList())
+
 @Serializable
 data class TmdbConfiguration(val images: TmdbImages? = null)
 
@@ -194,6 +205,9 @@ interface TmdbApi {
         /** Sin esto solo llegan los vídeos del idioma pedido, y muchas veces no hay tráiler doblado. */
         @Query("include_video_language") videoLanguages: String = "es,en",
     ): TmdbDetail
+
+    @GET("{type}/{id}/images")
+    suspend fun art(@Path("type") type: String, @Path("id") id: Int, @Query("include_image_language") languages: String = "es,en,null"): TmdbArt
 
     @GET("{type}/{id}/external_ids")
     suspend fun externalIds(@Path("type") type: String, @Path("id") id: Int): TmdbExternalIds

@@ -1,6 +1,7 @@
 package com.cinepr.metadata
 
 import com.cinepr.core.Lang
+import com.cinepr.core.getOrNull
 import com.cinepr.core.MediaType
 import com.cinepr.core.Network
 import com.cinepr.core.Outcome
@@ -164,6 +165,10 @@ class MetadataRepository(
         )
     }
 
+    /** Dirección del logo en el idioma de la app; si no, en inglés o sin idioma. */
+    suspend fun logo(type: MediaType, id: Int): String? =
+        tmdbCall { pickLogo(tmdb.art(type.tmdbPath, id).logos, Lang.tag.substringBefore('-')) }.getOrNull()?.let { image(it, "w500") }
+
     private val imdbIds = ConcurrentHashMap<String, String>()
     private val imdbGate = Semaphore(6)
 
@@ -290,6 +295,12 @@ class MetadataRepository(
                 .distinctBy { it.id }
                 .sortedBy { it.releaseDate?.ifBlank { null } ?: "9999" }
                 .map { SagaMovie(it.toTitle(MediaType.MOVIE), it.releaseDate?.ifBlank { null }?.let { d -> d <= today } ?: false) }
+
+        /** Los SVG no se pueden dibujar aquí. */
+        internal fun pickLogo(logos: List<TmdbLogo>, language: String): String? =
+            logos.filter { it.path.endsWith(".png", true) }
+                .sortedWith(compareBy<TmdbLogo> { when (it.language) { language -> 0; "en" -> 1; null -> 2; else -> 3 } }.thenByDescending { it.votes })
+                .firstOrNull()?.path
 
         internal fun discoverQuery(type: MediaType, catalog: Catalog, genre: Int?, page: Int, today: String, kids: Boolean = false): Map<String, String> = buildMap {
             put("page", page.toString())

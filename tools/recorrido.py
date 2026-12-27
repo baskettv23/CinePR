@@ -128,7 +128,7 @@ for _ in range(20):
 else:
     shot("fallo"); sys.exit("El torrent no empezó: " + open("/tmp/mock.log").read()[-600:])
 log = open("/tmp/mock.log").read(); print(log[-600:], flush=True); assert "conexión 2" in log, "No se volvió a conectar"
-time.sleep(8); shot("65-torrent-reproduce")
+time.sleep(3); shot("72-funcion-de-cine"); time.sleep(3); shot("73-funcion-titulo"); time.sleep(9); shot("65-torrent-reproduce")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(5); shot("66-torrent-adelantado"); assert in_player(), "Se cerró al adelantar"
 back(); time.sleep(4)
 if in_player():
@@ -220,8 +220,6 @@ adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f
 shot("47-tv-fondo"); time.sleep(9); shot("48-tv-fondo-cambia")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
 key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
-key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("12-tv-series")
-key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha")
 
 
 def focused():
@@ -232,6 +230,18 @@ def focused():
     m = out[-1]; i = xml.index(m)
     names = re.findall(r'(?:text|content-desc)="([^"]+)"', xml[i:i + 1500])
     return (names[0] if names else "?") + " " + re.search(r'bounds="([^"]*)"', m)[1]
+
+
+for _ in range(12):
+    where = focused(); print("foco series", where, flush=True)
+    if where.startswith("Cartelera"):
+        shot("70-tv-cartelera"); key("KEYCODE_DPAD_RIGHT"); time.sleep(1.5); after = focused(); assert after.startswith("Cartelera") and after != where, f"La cartelera no cambia: {after}"
+        shot("71-tv-cartelera2")
+    if any(where.startswith(n) for n in ("La marea", "Doce", "El taxista", "Bruma", "Carta", "Segundo", "La casa", "Kil", "Noche")):
+        break
+    key("KEYCODE_DPAD_DOWN"); time.sleep(0.8)
+shot("12-tv-series")
+key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("13-tv-ficha")
 
 
 def escapes(screen):

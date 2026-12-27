@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import com.cinepr.app.ui.ButtonStyle
 import com.cinepr.app.ui.Choice
 import com.cinepr.app.ui.CineButton
 import com.cinepr.app.ui.BackOverImage
+import com.cinepr.app.ui.LivingImage
 import com.cinepr.app.ui.Loading
 import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalPalette
@@ -67,8 +69,10 @@ import com.cinepr.app.ui.Type
 import com.cinepr.app.ui.backdrop
 import com.cinepr.app.ui.isWide
 import com.cinepr.app.ui.poster
+import com.cinepr.app.ui.posterPalette
 import com.cinepr.app.ui.press
 import com.cinepr.app.ui.usingKeys
+import com.cinepr.core.LibraryData
 import com.cinepr.core.MediaType
 import com.cinepr.core.Outcome
 import com.cinepr.core.WatchEntry
@@ -146,6 +150,14 @@ fun DetailScreen(type: MediaType, id: Int, go: (String) -> Unit, back: () -> Uni
     val state by vm.state.collectAsStateWithLifecycle()
     val library by container.library.data.collectAsStateWithLifecycle()
     val kids = container.profiles.current.kids
+    // Toda la ficha se viste con los colores del póster.
+    CompositionLocalProvider(LocalPalette provides posterPalette(poster(state.detail?.title?.poster))) {
+        DetailContent(state, vm, type, id, library, kids, go, back)
+    }
+}
+
+@Composable
+private fun DetailContent(state: DetailState, vm: DetailViewModel, type: MediaType, id: Int, library: LibraryData, kids: Boolean, go: (String) -> Unit, back: () -> Unit) {
     val d = state.detail
     val side = if (isWide()) 48.dp else 20.dp
     val keys = usingKeys()
@@ -215,11 +227,7 @@ private fun Hero(d: TitleDetail, extra: ExtraInfo?, saved: Boolean, seen: Boolea
     val keys = usingKeys()
     LaunchedEffect(Unit) { if (keys) runCatching { first.requestFocus() } }
     Box {
-        AsyncImage(
-            backdrop(d.title.backdrop), null,
-            Modifier.fillMaxWidth().height(if (wide) 340.dp else 250.dp).background(p.roomRaised),
-            contentScale = ContentScale.Crop,
-        )
+        LivingImage(backdrop(d.title.backdrop), Modifier.fillMaxWidth().height(if (wide) 340.dp else 250.dp))
         Box(Modifier.fillMaxWidth().height(if (wide) 341.dp else 251.dp).background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to p.room)))
         Column(
             Modifier.padding(top = if (wide) 72.dp else 150.dp, start = side, end = side),

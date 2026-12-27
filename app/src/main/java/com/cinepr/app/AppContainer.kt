@@ -44,6 +44,10 @@ class AppContainer(app: Application) {
     /** Se lee una vez al arrancar porque el tamaño de la caché y el idioma se necesitan antes de dibujar nada. */
     val initial: AppSettings = runBlocking { settings.current() }
 
+    /** Al día con los ajustes, para quien no los tiene a mano. */
+    @Volatile
+    var cinemaMode = initial.cinemaMode
+
     init {
         Lang.tag = initial.language
         Network.metadataTtlHours = initial.cacheHours

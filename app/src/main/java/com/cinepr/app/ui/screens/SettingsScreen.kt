@@ -196,6 +196,21 @@ private fun Look() {
             tr("La música de orquesta del video.", "The video's orchestral music."),
             settings.introSound,
         ) { on -> update { it.copy(introSound = on) } }
+        if (settings.animations && settings.intro) Toggle(
+            tr("Entradas de temporada", "Holiday intros"),
+            tr("Una distinta en Navidad, Reyes y Halloween.", "A different one for Christmas, Three Kings Day and Halloween."),
+            settings.seasonalIntro,
+        ) { on -> update { it.copy(seasonalIntro = on) } }
+        Toggle(
+            tr("Función de cine", "Movie theater mode"),
+            tr("El telón se abre antes de cada película. Cualquier botón lo salta.", "The curtain opens before each movie. Any button skips it."),
+            settings.cinemaMode,
+        ) { on -> update { it.copy(cinemaMode = on) } }
+        Toggle(
+            tr("Fichas con vida", "Living title pages"),
+            tr("Colores del póster e imagen en movimiento. Apágalas si la TV va lenta.", "Poster colors and moving artwork. Turn them off if your TV feels slow."),
+            settings.livingDetails,
+        ) { on -> update { it.copy(livingDetails = on) } }
         Toggle(
             tr("Protector de pantalla", "Screensaver"),
             tr("Escenas y la hora tras 3 minutos sin tocar nada.", "Scenes and the time after 3 idle minutes."),

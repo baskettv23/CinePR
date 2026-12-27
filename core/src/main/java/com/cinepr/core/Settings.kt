@@ -43,6 +43,12 @@ data class AppSettings(
     /** Marquesina al abrir la app, y su sonido. */
     val intro: Boolean = true,
     val introSound: Boolean = true,
+    /** En Navidad, Reyes y Halloween, su propia entrada. */
+    val seasonalIntro: Boolean = true,
+    /** Telón y título antes de cada película. */
+    val cinemaMode: Boolean = true,
+    /** Fichas con los colores del póster y la imagen en movimiento. */
+    val livingDetails: Boolean = true,
     /** Escenas a pantalla completa tras un rato sin tocar nada. */
     val screensaver: Boolean = true,
     /** Posiciones en las listas de [SubtitleLook]. */
@@ -78,6 +84,9 @@ class SettingsStore(private val context: Context) {
             p[INTRO] = s.intro
             p[INTRO_SOUND] = s.introSound
             p[SCREENSAVER] = s.screensaver
+            p[SEASONAL_INTRO] = s.seasonalIntro
+            p[CINEMA_MODE] = s.cinemaMode
+            p[LIVING_DETAILS] = s.livingDetails
             p[SUB_SIZE] = s.subtitleSize
             p[SUB_COLOR] = s.subtitleColor
             p[SUB_BOX] = s.subtitleBox
@@ -106,6 +115,9 @@ class SettingsStore(private val context: Context) {
             intro = p[INTRO] ?: d.intro,
             introSound = p[INTRO_SOUND] ?: d.introSound,
             screensaver = p[SCREENSAVER] ?: d.screensaver,
+            seasonalIntro = p[SEASONAL_INTRO] ?: d.seasonalIntro,
+            cinemaMode = p[CINEMA_MODE] ?: d.cinemaMode,
+            livingDetails = p[LIVING_DETAILS] ?: d.livingDetails,
             subtitleSize = p[SUB_SIZE] ?: d.subtitleSize,
             subtitleColor = p[SUB_COLOR] ?: d.subtitleColor,
             subtitleBox = p[SUB_BOX] ?: d.subtitleBox,
@@ -131,6 +143,9 @@ class SettingsStore(private val context: Context) {
         val POSTER_BACKGROUND = booleanPreferencesKey("poster_background")
         val INTRO = booleanPreferencesKey("intro")
         val INTRO_SOUND = booleanPreferencesKey("intro_sound")
+        val SEASONAL_INTRO = booleanPreferencesKey("seasonal_intro")
+        val CINEMA_MODE = booleanPreferencesKey("cinema_mode")
+        val LIVING_DETAILS = booleanPreferencesKey("living_details")
         val SCREENSAVER = booleanPreferencesKey("screensaver")
         val LOCAL_TORRENTS = booleanPreferencesKey("local_torrents")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")

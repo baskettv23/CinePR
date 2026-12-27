@@ -14,13 +14,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.cinepr.core.Season
 import kotlinx.coroutines.delay
 
 /**
  * Lo que puede tapar la app entera: la entrada y el protector de pantalla. La actividad le pasa
  * cada tecla y cada toque; el que quita el telón no llega a lo que hay detrás.
  */
-class Curtain(intro: Boolean, private val idleMs: Long = IDLE_MS) {
+class Curtain(intro: Boolean, val season: Season = Season.NONE, private val idleMs: Long = IDLE_MS) {
     var intro by mutableStateOf(intro)
     var saver by mutableStateOf(false)
     private var touchedAt = SystemClock.elapsedRealtime()

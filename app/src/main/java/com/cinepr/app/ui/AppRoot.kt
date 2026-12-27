@@ -11,7 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +62,7 @@ import com.cinepr.core.MediaType
 import com.cinepr.core.Title
 import com.cinepr.core.tr
 import com.cinepr.core.WatchEntry
+import com.cinepr.app.R
 import com.cinepr.player.PlayItem
 import com.cinepr.player.PlaySession
 import com.cinepr.player.PlayerActivity
@@ -147,7 +149,9 @@ fun AppRoot() {
         route.startsWith("detail/") || route.startsWith("saga/") || route == Routes.RECEIVE -> 1f
         else -> 0.86f
     }
-    Box(Modifier.fillMaxSize().background(p.room)) { PosterBackdrop(veil) }
+    val tint = LocalRoomTint.current
+    val room by animateColorAsState(tint.value ?: p.room, tween(if (settings.animations) 600 else 0), label = "sala")
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(room) }) { PosterBackdrop(veil) }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         NavHost(
             nav,
@@ -212,7 +216,7 @@ fun AppRoot() {
     // El QR se lee con otro equipo, y la búsqueda de fuentes puede tardar: ahí no se tapa nada.
     WatchIdle(curtain, paused = !settings.screensaver || route == null || route == Routes.RECEIVE || route.startsWith("streams/") || route.startsWith("send"))
     if (curtain.saver) Screensaver(curtain::open)
-    if (curtain.intro) Intro(curtain::open)
+    if (curtain.intro) Intro(curtain.season, curtain::open)
 }
 
 private val titleArgs = listOf(
@@ -256,5 +260,8 @@ fun launchPlayer(context: Context, palette: Palette, url: String, label: String)
 fun launchSession(context: Context, container: AppContainer, palette: Palette, session: PlaySession, entry: WatchEntry) {
     container.library.startWatching(entry)
     PlayerBridge.session = session
-    context.startActivity(PlayerActivity.intent(context, session.current, palette.accent.toArgb()))
+    // La función de cine, solo al empezar una película: ni al reanudar ni entre episodios.
+    val fresh = entry.title.type == MediaType.MOVIE && container.library.resumePosition(entry.playKey) == 0L
+    val curtain = if (fresh && container.cinemaMode) R.raw.telon else 0
+    context.startActivity(PlayerActivity.intent(context, session.current, palette.accent.toArgb(), curtain, R.font.bungee))
 }
