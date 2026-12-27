@@ -196,6 +196,11 @@ private fun Story(s: YearState, back: () -> Unit) {
     Box(
         Modifier.fillMaxSize().focusRequester(focus)
             .onPreviewKeyEvent { e ->
+                // Sin esto, el primer «atrás» solo sacaría el foco del botón de compartir.
+                if (e.key == Key.Back) {
+                    if (e.type == KeyEventType.KeyUp) back()
+                    return@onPreviewKeyEvent true
+                }
                 val step = when (e.key) {
                     Key.DirectionRight -> 1
                     Key.DirectionLeft -> -1
