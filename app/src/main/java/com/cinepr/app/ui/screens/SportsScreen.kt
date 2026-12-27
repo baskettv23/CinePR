@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -521,9 +522,15 @@ private fun GameDialog(
     val first = remember { FocusRequester() }
     val over = game.state == GameState.FINAL
     val options = if (over) emptyList() else picks.map { it.channel }.ifEmpty { sameSport.take(40) }
+    var marked by remember { mutableStateOf(false) }
+    val start = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) marked = true }
+    // La ventana tarda un poco en aceptar el foco: se insiste hasta que lo toma.
     LaunchedEffect(Unit) {
-        delay(150)
-        runCatching { first.requestFocus() }
+        repeat(12) {
+            if (marked) return@LaunchedEffect
+            delay(120)
+            runCatching { first.requestFocus() }
+        }
     }
     AlertDialog(
         onDismissRequest = onClose,
@@ -549,11 +556,11 @@ private fun GameDialog(
                 items(options.size) { i ->
                     val c = options[i]
                     CineButton(
-                        c.name, Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier), Icons.Filled.PlayArrow,
+                        c.name, Modifier.fillMaxWidth().then(if (i == 0) start else Modifier), Icons.Filled.PlayArrow,
                         if (i == 0 && picks.isNotEmpty()) ButtonStyle.MAIN else ButtonStyle.QUIET,
                     ) { onWatch(c, picks.filter { it.sure }.map { it.channel }) }
                 }
-                if (!configured && !over) item { CineButton(tr("Añadir mi lista", "Add my list"), Modifier.focusRequester(first), onClick = onList) }
+                if (!configured && !over) item { CineButton(tr("Añadir mi lista", "Add my list"), start, onClick = onList) }
             }
         },
         confirmButton = { CineButton(tr("Cerrar", "Close"), style = ButtonStyle.QUIET, onClick = onClose) },

@@ -275,7 +275,8 @@ for _ in range(14):
     key("KEYCODE_DPAD_UP"); time.sleep(0.6)
 assert focused().startswith("Ver en vivo"), f"No se llega a Ver en vivo: {seen}"
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); time.sleep(0.8); print("foco partido", focused(), flush=True); key("KEYCODE_DPAD_CENTER"); time.sleep(2); shot("94-tv-partido")
-print("foco dialogo", focused(), flush=True); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(12); shot("95-tv-canal-caido"); assert in_player(), "No saltó del canal caído"
+where = focused(); print("foco dialogo", where, flush=True); assert "ESPN 2 HD" in where, "La ventana del partido se abre sin nada marcado"; key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(12); shot("95-tv-canal-caido"); assert in_player(), "No saltó del canal caído"
+seen = re.findall(r"canal (\d+)\.m3u8", open("/tmp/mock.log").read()); print("foco canales", seen, flush=True); assert "2" in seen and seen[-1] != "2", f"No saltó al siguiente: {seen}"
 back(); time.sleep(3)
 if in_player(): back(); time.sleep(2)
 find("Deportes")
