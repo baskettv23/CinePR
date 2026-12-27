@@ -192,8 +192,8 @@ private fun Look() {
             settings.intro,
         ) { on -> update { it.copy(intro = on) } }
         if (settings.animations && settings.intro) Toggle(
-            tr("Canto del coquí", "Coquí song"),
-            tr("Suena con la entrada.", "Plays with the intro."),
+            tr("Sonido de la entrada", "Intro sound"),
+            tr("Proyector y orquesta mientras se enciende la marquesina.", "Projector and orchestra while the marquee lights up."),
             settings.introSound,
         ) { on -> update { it.copy(introSound = on) } }
         Toggle(

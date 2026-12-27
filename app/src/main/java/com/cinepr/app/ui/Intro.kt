@@ -48,7 +48,7 @@ private const val INTRO_MS = 7_000
 /** Tramo de la entrada entre [from] y [to], de 0 a 1. */
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 
-/** Una marquesina de cine que se enciende letra a letra mientras canta el coquí. Cualquier tecla la salta. */
+/** Una marquesina de cine que se enciende letra a letra con sonido de cine. Cualquier tecla la salta. */
 @Composable
 fun Intro(onEnd: () -> Unit) {
     BackHandler(onBack = onEnd)
@@ -64,7 +64,7 @@ fun Intro(onEnd: () -> Unit) {
         t.animateTo(1f, tween(INTRO_MS, easing = LinearEasing))
         onEnd()
     }
-    if (ready && LocalSettings.current.introSound) CoquiSound()
+    if (ready && LocalSettings.current.introSound) IntroSound()
 
     Box(
         Modifier.fillMaxSize().clearAndSetSemantics { }.graphicsLayer {
@@ -150,14 +150,14 @@ private fun DrawScope.bulbs(t: Float, color: Color) {
 }
 
 @Composable
-private fun CoquiSound() {
+private fun IntroSound() {
     val context = LocalContext.current
     DisposableEffect(Unit) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        // Un móvil en silencio o en vibración no debe cantar.
+        // Un móvil en silencio o en vibración no debe sonar.
         val sound = if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) null else runCatching {
             MediaPlayer.create(
-                context, R.raw.coqui,
+                context, R.raw.entrada,
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
                 audio.generateAudioSessionId(),
             )

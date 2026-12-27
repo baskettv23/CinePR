@@ -51,7 +51,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 ## Uso
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
-- **Entrada animada**: una marquesina que se enciende al abrir, con el canto del coquí (sonido sintetizado para la app). Se salta con cualquier botón y se apaga en Ajustes > Aspecto.
+- **Entrada animada**: una marquesina que se enciende al abrir, con sonido de cine (sintetizado para la app). Se salta con cualquier botón y se apaga en Ajustes > Aspecto.
 - **Protector de pantalla**: tras 3 minutos sin tocar nada, escenas de tendencias con la hora. No mantiene la TV encendida.
 - **Tema Puerto Rico**: colores de la bandera e ilustraciones propias del Viejo San Juan, El Yunque, la playa y la bahía bioluminiscente.
 - **Porque viste…**: en Películas y Series, recomendaciones de TMDb a partir de lo último que se vio.

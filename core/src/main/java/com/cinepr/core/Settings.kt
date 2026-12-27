@@ -40,7 +40,7 @@ data class AppSettings(
     val localTorrents: Boolean = false,
     /** Fondo de la app con imágenes que van cambiando. */
     val posterBackground: Boolean = true,
-    /** Marquesina al abrir la app, y el canto del coquí con ella. */
+    /** Marquesina al abrir la app, y su sonido. */
     val intro: Boolean = true,
     val introSound: Boolean = true,
     /** Escenas a pantalla completa tras un rato sin tocar nada. */
