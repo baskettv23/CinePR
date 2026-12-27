@@ -59,6 +59,9 @@ class SecureStore(context: Context) {
         const val RD_EXPIRES_AT = "rd_expires_at"
         const val SOURCES = "sources"
 
+        /** Lista de canales del usuario; lleva su clave dentro. */
+        const val SPORTS_LIST = "sports_list"
+
         /** PIN para salir del perfil de niños. */
         const val PIN = "kids_pin"
     }

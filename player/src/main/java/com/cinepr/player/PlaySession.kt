@@ -17,6 +17,8 @@ data class PlayItem(
     val autoSubtitles: Boolean = true,
     /** Para la pantalla de pausa; null si no se sabe qué título es. */
     val card: TitleCard? = null,
+    /** Canal en directo: no tiene final ni posición, y si se corta hay que volver a conectar. */
+    val live: Boolean = false,
 )
 
 /**

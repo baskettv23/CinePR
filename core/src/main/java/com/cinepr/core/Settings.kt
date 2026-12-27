@@ -49,6 +49,8 @@ data class AppSettings(
     val cinemaMode: Boolean = true,
     /** Póster, reparto y hora de acabar cuando se queda en pausa. */
     val pauseCard: Boolean = true,
+    /** En Deportes, el partido destacado se ve sin sonido antes de abrirlo. */
+    val sportsPreview: Boolean = true,
     /** Fichas con los colores del póster y la imagen en movimiento. */
     val livingDetails: Boolean = true,
     /** Escenas a pantalla completa tras un rato sin tocar nada. */
@@ -90,6 +92,7 @@ class SettingsStore(private val context: Context) {
             p[CINEMA_MODE] = s.cinemaMode
             p[LIVING_DETAILS] = s.livingDetails
             p[PAUSE_CARD] = s.pauseCard
+            p[SPORTS_PREVIEW] = s.sportsPreview
             p[SUB_SIZE] = s.subtitleSize
             p[SUB_COLOR] = s.subtitleColor
             p[SUB_BOX] = s.subtitleBox
@@ -122,6 +125,7 @@ class SettingsStore(private val context: Context) {
             cinemaMode = p[CINEMA_MODE] ?: d.cinemaMode,
             livingDetails = p[LIVING_DETAILS] ?: d.livingDetails,
             pauseCard = p[PAUSE_CARD] ?: d.pauseCard,
+            sportsPreview = p[SPORTS_PREVIEW] ?: d.sportsPreview,
             subtitleSize = p[SUB_SIZE] ?: d.subtitleSize,
             subtitleColor = p[SUB_COLOR] ?: d.subtitleColor,
             subtitleBox = p[SUB_BOX] ?: d.subtitleBox,
@@ -151,6 +155,7 @@ class SettingsStore(private val context: Context) {
         val CINEMA_MODE = booleanPreferencesKey("cinema_mode")
         val LIVING_DETAILS = booleanPreferencesKey("living_details")
         val PAUSE_CARD = booleanPreferencesKey("pause_card")
+        val SPORTS_PREVIEW = booleanPreferencesKey("sports_preview")
         val SCREENSAVER = booleanPreferencesKey("screensaver")
         val LOCAL_TORRENTS = booleanPreferencesKey("local_torrents")
         val RELEASE_ALERTS = booleanPreferencesKey("release_alerts")

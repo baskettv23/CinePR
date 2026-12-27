@@ -54,6 +54,12 @@ import com.cinepr.app.ui.screens.SagasScreen
 import com.cinepr.app.ui.screens.SearchScreen
 import com.cinepr.app.ui.screens.SendScreen
 import com.cinepr.app.ui.screens.SettingsScreen
+import com.cinepr.app.ui.screens.ChannelsScreen
+import com.cinepr.app.ui.screens.SportsListScreen
+import com.cinepr.app.ui.screens.SportsScreen
+import com.cinepr.app.playback.ChannelSession
+import com.cinepr.sources.sports.Channel
+import com.cinepr.sources.sports.Sport
 import com.cinepr.app.ui.screens.SourcesScreen
 import com.cinepr.app.ui.screens.StreamsScreen
 import com.cinepr.app.ui.screens.VaultScreen
@@ -92,6 +98,9 @@ object Routes {
     const val PROFILES = "profiles"
     const val RECEIVE = "receive"
     const val YEAR = "year"
+    const val SPORTS = "sports"
+    const val SPORTS_LIST = "sportslist"
+    fun channels(sport: Sport?) = "channels/${sport?.name ?: "ALL"}"
     fun send(link: Uri) = "send?h=${link.getQueryParameter("h")}&p=${link.getQueryParameter("p")}&k=${link.getQueryParameter("k")}"
 
     /** Lo único que se puede abrir desde el perfil de niños. */
@@ -189,6 +198,11 @@ fun AppRoot() {
             composable("detail/{type}/{id}", arguments = titleArgs) { e -> DetailScreen(e.mediaType(), e.titleId(), go, back) }
             composable(Routes.ROULETTE) { RouletteScreen(go, back) }
             composable(Routes.CALENDAR) { CalendarScreen(go, back) }
+            composable(Routes.SPORTS) { SportsScreen(go, back) }
+            composable(Routes.SPORTS_LIST) { SportsListScreen(back) }
+            composable("channels/{sport}", arguments = listOf(navArgument("sport") { type = NavType.StringType })) { e ->
+                ChannelsScreen(Sport.entries.firstOrNull { it.name == e.arguments?.getString("sport") }, back)
+            }
             composable(Routes.YEAR) { YearScreen(go, back) }
             composable(Routes.PROFILES) { ProfilesScreen(back) }
             composable(Routes.RECEIVE) { ReceiveScreen(back) }
@@ -257,6 +271,13 @@ private fun Scope.popExit(on: Boolean): ExitTransition =
 fun launchPlayer(context: Context, palette: Palette, url: String, label: String) {
     PlayerBridge.session = null
     context.startActivity(PlayerActivity.intent(context, PlayItem(url, label), palette.accent.toArgb()))
+}
+
+/** Abre un canal en directo; si se cae, prueba con [others]. */
+fun launchChannel(context: Context, palette: Palette, channel: Channel, others: List<Channel> = emptyList()) {
+    val session = ChannelSession(channel, others)
+    PlayerBridge.session = session
+    context.startActivity(PlayerActivity.intent(context, session.current, palette.accent.toArgb()))
 }
 
 /** Abre un título con todo: progreso, otro enlace si falla y episodio siguiente. */

@@ -84,6 +84,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.cinepr.app.AppContainer
+import com.cinepr.app.BuildConfig
+import com.cinepr.app.R
 import com.cinepr.app.playback.Continue
 import com.cinepr.app.ui.Brand
 import com.cinepr.app.ui.ButtonStyle
@@ -149,6 +151,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val vm: WheelViewModel = viewModel { WheelViewModel(container) }
     val art by vm.art.collectAsStateWithLifecycle()
     val library by container.library.data.collectAsStateWithLifecycle()
+    val channels by container.sports.state.collectAsStateWithLifecycle()
     val sources by container.sources.sources.collectAsStateWithLifecycle()
 
     val active = sources.count { it.enabled && it.isUseful }
@@ -177,6 +180,11 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
         next,
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
         Stop(Routes.SHOWS, "Series", if (hasKey) tr("Temporadas y episodios", "Seasons and episodes") else noKey, shows.getOrNull(0)),
+        Stop(
+            Routes.SPORTS, tr("Deportes", "Sports"),
+            if (channels.configured) tr("Marcadores y tus canales", "Scores and your channels") else tr("Marcadores en vivo", "Live scores"),
+            "android.resource://${BuildConfig.APPLICATION_ID}/${R.drawable.deportes}",
+        ),
         Stop(Routes.SAGAS, "Sagas", tr("Completas y en orden", "Complete and in order"), movies.getOrNull(2)),
         Stop(Routes.ROULETTE, tr("¿Qué veo?", "Surprise me"), tr("Gira y elige por ti", "Spin and let it choose"), movies.getOrNull(5)),
         Stop(
@@ -371,7 +379,7 @@ private fun Ticket(
             if (stop.art != null) {
                 // La foto se tiñe con el color del boleto, como una impresión a una tinta.
                 AsyncImage(
-                    model = backdrop(stop.art),
+                    model = if (stop.art.startsWith("android.resource")) stop.art else backdrop(stop.art),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     colorFilter = ColorFilter.tint(color, BlendMode.Multiply),

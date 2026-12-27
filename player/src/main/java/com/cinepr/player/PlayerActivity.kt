@@ -166,7 +166,10 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
+                if (playbackState == Player.STATE_ENDED && item.live) {
+                    // Un directo no se acaba: el servidor cortó.
+                    if (retries < 3) reconnect() else switchLink(tr("El canal dejó de emitir", "The channel stopped"))
+                } else if (playbackState == Player.STATE_ENDED) {
                     saveProgress()
                     if (session?.nextLabel != null && !nextCancelled && !sleepAfterEpisode) playNext() else finish()
                 }
@@ -209,7 +212,7 @@ class PlayerActivity : ComponentActivity() {
             .build()
         val start = position ?: playKey?.let { Library.get(this).resumePosition(it) } ?: 0L
         lastPosition = start
-        player.setMediaItem(media, start)
+        if (next.live) player.setMediaItem(media) else player.setMediaItem(media, start)
         player.prepare()
         // Con el telón delante se va cargando, sin empezar.
         player.playWhenReady = preroll == null
@@ -410,7 +413,19 @@ class PlayerActivity : ComponentActivity() {
         if (retry) message.requestFocus()
     }
 
+    private fun reconnect() {
+        retries++
+        view.postDelayed({
+            if (!isDestroyed) {
+                player.seekToDefaultPosition()
+                player.prepare()
+            }
+        }, 1_500L * retries)
+    }
+
     private fun onError(error: PlaybackException) {
+        // Tras una pausa larga, el directo ya no guarda ese momento: se sigue desde ahora.
+        if (item.live && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && retries < 3) return reconnect()
         // Los códigos 2000-2999 son de red: se reintenta tres veces antes de avisar.
         if (error.errorCode in 2000..2999 && error.errorCode != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && retries < 3) {
             retries++
@@ -747,7 +762,7 @@ class PlayerActivity : ComponentActivity() {
                 .putExtra(FONT, font)
 
         private fun writeItem(b: Bundle, i: PlayItem) {
-            b.putStringArray(ITEM, arrayOf(i.url, i.label, i.playKey, i.ownLanguage.toString(), i.autoSubtitles.toString()))
+            b.putStringArray(ITEM, arrayOf(i.url, i.label, i.playKey, i.ownLanguage.toString(), i.autoSubtitles.toString(), i.live.toString()))
             b.putSerializable(HEADERS, HashMap(i.headers))
             b.putSerializable(SUBTITLES, ArrayList(i.subtitles))
             b.putSerializable(CARD, i.card)
@@ -764,6 +779,7 @@ class PlayerActivity : ComponentActivity() {
                 subtitles = (b.getSerializable(SUBTITLES) as? ArrayList<PlayerSubtitle>).orEmpty(),
                 ownLanguage = a[3] == "true",
                 autoSubtitles = a[4] == "true",
+                live = a.getOrNull(5) == "true",
                 card = b.getSerializable(CARD) as? TitleCard,
             )
         }

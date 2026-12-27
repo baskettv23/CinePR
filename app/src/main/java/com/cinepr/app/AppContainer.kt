@@ -9,6 +9,7 @@ import com.cinepr.core.Library
 import com.cinepr.core.Network
 import com.cinepr.core.Profile
 import com.cinepr.core.Profiles
+import com.cinepr.core.SecureFile
 import com.cinepr.core.SecureStore
 import com.cinepr.core.SettingsStore
 import com.cinepr.debrid.DebridManager
@@ -16,6 +17,8 @@ import com.cinepr.metadata.BuildKeys
 import com.cinepr.metadata.MetadataRepository
 import com.cinepr.sources.SourceRepository
 import com.cinepr.sources.SubtitleRepository
+import com.cinepr.sources.sports.Scoreboard
+import com.cinepr.sources.sports.SportsRepository
 import com.cinepr.torrent.LocalTorrents
 import com.cinepr.updater.Updater
 import kotlinx.coroutines.CoroutineScope
@@ -71,6 +74,8 @@ class AppContainer(app: Application) {
     /** Los torrents se bajan con la conexión propia, sin pasar por ningún servicio. */
     fun directTorrents(s: AppSettings): Boolean = debrid.usesOwn(s.preferredDebrid, s.localTorrents)
     val sources = SourceRepository(secure, http)
+    val sports = SportsRepository(secure, http, SecureFile(app, "canales"))
+    val scoreboard = Scoreboard(http, BuildConfig.SPORTS_URL)
     val subtitles = SubtitleRepository(http, sources, app.cacheDir)
     val profiles = Profiles.get(app)
     val library = Library.get(app)

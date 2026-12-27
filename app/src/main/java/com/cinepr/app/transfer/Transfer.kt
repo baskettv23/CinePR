@@ -25,7 +25,7 @@ import java.net.ServerSocket
 import java.net.Socket
 
 private val KEYS = with(SecureStore.Keys) {
-    listOf(TMDB, OMDB, TORBOX, RD_ACCESS, RD_REFRESH, RD_CLIENT_ID, RD_CLIENT_SECRET, RD_EXPIRES_AT)
+    listOf(TMDB, OMDB, TORBOX, RD_ACCESS, RD_REFRESH, RD_CLIENT_ID, RD_CLIENT_SECRET, RD_EXPIRES_AT, SPORTS_LIST)
 }
 
 fun AppContainer.exportData() = TransferData(
@@ -39,6 +39,7 @@ fun AppContainer.importData(d: TransferData) {
     d.keys.filterKeys { it in KEYS }.forEach { (k, v) -> secure.put(k, v) }
     if (d.sources.isNotBlank()) sources.merge(d.sources)
     library.merge(d.library)
+    if (SecureStore.Keys.SPORTS_LIST in d.keys) scope.launch { sports.imported() }
     reloadMetadata()
 }
 
