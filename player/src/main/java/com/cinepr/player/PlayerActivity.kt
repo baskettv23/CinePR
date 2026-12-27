@@ -648,6 +648,20 @@ class PlayerActivity : ComponentActivity() {
         if (!volume && event.action == KeyEvent.ACTION_DOWN && leavePause(play = event.keyCode in RESUME)) return true
         val leaving = event.keyCode == KeyEvent.KEYCODE_BACK && preroll != null
         if (!leaving && stillAwake(event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP)) return true
+        // Las teclas de pausa del mando funcionan esté donde esté el foco.
+        val wanted = when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY -> true
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> false
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> !player.playWhenReady
+            else -> null
+        }
+        if (wanted != null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                player.playWhenReady = wanted
+                if (!wanted) view.showController()
+            }
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK && panel.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP) closePanel()
             return true
