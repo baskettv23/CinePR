@@ -114,11 +114,60 @@ def streams():
     return {"streams": out}
 
 
+def scoreboard(league):
+    """Marcadores inventados con la forma de los de ESPN."""
+    def event(n, state, detail, home, away, hs, as_, tv, start):
+        def side(where, name, score, color):
+            return {"homeAway": where, "score": str(score), "team": {"displayName": f"Ciudad {name}", "shortDisplayName": name, "color": color, "logo": f"http://10.0.2.2:{PORT}/img/p{name}.jpg"}}
+        return {"id": f"{league}{n}", "date": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(time.time() + start)), "name": f"{away} at {home}",
+                "status": {"type": {"state": state, "shortDetail": detail}},
+                "competitions": [{"competitors": [side("home", home, hs, "0c5c8a"), side("away", away, as_, "8a1c2c")], "broadcasts": [{"market": "national", "names": [tv]}], "geoBroadcasts": []}]}
+    boards = {
+        "nba": [event(1, "in", "3:55 - 4th", "Faros", "Coquíes", 85, 106, "ESPN2", -7200), event(2, "in", "Halftime", "Gallos", "Cangrejos", 51, 48, "NBA TV", -3600), event(3, "pre", "", "Vaqueros", "Piratas", 0, 0, "Canal raro", 7200), event(4, "post", "Final", "Leones", "Mets", 99, 101, "ESPN", -40000)],
+        "nhl": [event(5, "in", "Bot 7th", "Osos", "Reyes", 3, 0, "TNT", -5000)],
+        "eng.1": [event(6, "post", "FT", "Mareas", "Palmas", 2, 1, "USA Net", -50000)],
+        "ufc": [{"id": "u1", "date": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(time.time() + 90000)), "name": "Velada 12: Rosa vs. Colón", "status": {"type": {"state": "pre"}}, "competitions": [{"competitors": [{"athlete": {"displayName": "Rosa"}}]}]}],
+    }
+    return {"events": boards.get(league, [])}
+
+
+LIVE = [("USA | Deportes", "US: ESPN 2 HD"), ("USA | Deportes", "US: ESPN 2 SD"), ("USA | Deportes", "US: ESPN FHD"), ("NBA", "NBA 01: Osos vs Reyes"), ("USA", "NBA TV HD"),
+        ("USA", "HBO"), ("USA", "CNN"), ("USA", "TNT HD"), ("Infantil", "Dibujos 24/7"), ("Fútbol", "Gol TV"), ("PPV", "UFC PPV 1"), ("Noticias", "Noticentro")]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path.startswith("/3/"):
             return self.reply(json.dumps(tmdb(u.path[2:], parse_qs(u.query))).encode(), "application/json")
+        if u.path.startswith("/sports/"):
+            return self.reply(json.dumps(scoreboard(u.path.split("/")[-2])).encode(), "application/json")
+        if u.path == "/player_api.php":
+            q = parse_qs(u.query)
+            action = q.get("action", [""])[0]
+            print("xtream", action, flush=True)
+            if q.get("password") != ["buena"]:
+                return self.reply(b'{"user_info":{"auth":0}}', "application/json")
+            groups = sorted({g for g, _ in LIVE})
+            out = {"": {"user_info": {"auth": 1, "status": "Active", "allowed_output_formats": ["m3u8", "ts"]}, "server_info": {}},
+                   "get_live_categories": [{"category_id": str(n), "category_name": g, "parent_id": 0} for n, g in enumerate(groups)],
+                   "get_live_streams": [{"num": n, "name": c, "stream_id": n + 1, "stream_icon": None, "category_id": str(groups.index(g))} for n, (g, c) in enumerate(LIVE)]}[action]
+            return self.reply(json.dumps(out).encode(), "application/json")
+        if u.path == "/lista.m3u":
+            # Como las de verdad: miles de películas y series, y los canales por medio.
+            out = ["#EXTM3U"]
+            for n in range(4000):
+                out += [f'#EXTINF:-1 tvg-logo="" group-title="Películas",Película deportiva {n} (2019)', f"http://10.0.2.2:{PORT}/movie/a/b/{n}.mkv"]
+                out += [f'#EXTINF:-1 group-title="Series",Serie {n} S01 E02', f"http://10.0.2.2:{PORT}/series/a/b/{n}.mp4"]
+            for n, (g, c) in enumerate(LIVE):
+                out += [f'#EXTINF:-1 tvg-id="" group-title="{g}",{c}', f"http://10.0.2.2:{PORT}/live/a/b/{n}.m3u8"]
+            return self.reply("\n".join(out).encode(), "audio/x-mpegurl")
+        if u.path.startswith("/live/"):
+            # Todos los canales dan el mismo vídeo; el de «ESPN 2 SD» de la cuenta está caído, para ver el salto al siguiente.
+            name = u.path.rsplit("/", 1)[1]
+            print("canal", name, flush=True)
+            if u.path != "/live/prueba/buena/2.m3u8":
+                return self.reply(re.sub(r"(?m)^(v\d+\.ts)$", rf"http://10.0.2.2:{PORT}/video/\1", open(f"{VIDEO}/v.m3u8").read()).encode(), "application/vnd.apple.mpegurl")
         if u.path.startswith("/img/"):
             return self.reply(picture("/" + u.path.rsplit("/", 1)[1]), "image/jpeg")
         if u.path.startswith("/torbox/"):
