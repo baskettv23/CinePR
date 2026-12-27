@@ -45,7 +45,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -81,6 +83,7 @@ import com.cinepr.app.ui.isWide
 import com.cinepr.app.ui.launchChannel
 import com.cinepr.app.ui.perforation
 import com.cinepr.app.ui.press
+import com.cinepr.app.ui.usingKeys
 import com.cinepr.core.Lang
 import com.cinepr.core.Outcome
 import com.cinepr.core.outcome
@@ -524,12 +527,17 @@ private fun GameDialog(
     val options = if (over) emptyList() else picks.map { it.channel }.ifEmpty { sameSport.take(40) }
     var marked by remember { mutableStateOf(false) }
     val start = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) marked = true }
-    // La ventana tarda un poco en aceptar el foco: se insiste hasta que lo toma.
-    LaunchedEffect(Unit) {
-        repeat(12) {
-            if (marked) return@LaunchedEffect
-            delay(120)
-            runCatching { first.requestFocus() }
+    val keys = usingKeys()
+    val grab: @Composable () -> Unit = {
+        // La ventana nueva arranca en modo táctil, donde un botón no admite el foco, y tarda un poco en estar lista.
+        val input = LocalInputModeManager.current
+        LaunchedEffect(Unit) {
+            repeat(12) {
+                if (!keys || marked) return@LaunchedEffect
+                delay(120)
+                input.requestInputMode(InputMode.Keyboard)
+                runCatching { first.requestFocus() }
+            }
         }
     }
     AlertDialog(
@@ -537,6 +545,7 @@ private fun GameDialog(
         containerColor = p.roomRaised,
         title = { Text(game.label(), style = Type.section, color = p.text) },
         text = {
+            grab()
             LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(4.dp)) {
                 item {
                     val where = game.broadcasts.take(4).joinToString(", ")
