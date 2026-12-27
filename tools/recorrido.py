@@ -257,7 +257,7 @@ if in_player():
 find("En vivo ahora")
 adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5); shot("88-deportes-abajo")
 adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5); shot("89-deportes-canales"); assert not any("HBO" in t or "Película" in t for t, _, _ in nodes())
-tap("Buscar en mis canales"); find("Gol TV"); shot("90-canales"); back(); back()
+adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5); tap("Buscar en mis canales"); find("Gol TV"); shot("90-canales"); back(); back()
 
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(3)
