@@ -179,8 +179,10 @@ adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f
 find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
 find("Universo Marvel", 40); find(" películas", 40); time.sleep(3); shot("27-sagas")
 y = str(find("Acción")[1])
-for _ in range(2):
-    adb("shell", "input", "swipe", "950", y, "250", y, "600"); time.sleep(1.5)
+for _ in range(8):
+    if any(t.startswith("Terror") for t, _, _ in nodes()):
+        break
+    adb("shell", "input", "swipe", "800", y, "450", y, "900"); time.sleep(1.5)
 tap("Terror"); time.sleep(5); shot("28-sagas-terror"); tap("El Conjuro"); find("en orden"); time.sleep(3); shot("29-saga")
 tap("La marea alta") if any("La marea alta" in t for t, _, _ in nodes()) else tap("Doce faros"); find("Saga completa"); tap("Marcar vista"); shot("30-ficha-con-saga"); back(); find("Viste 1 de"); shot("36-saga-progreso"); back(); back()
 find("SAGAS"); key("KEYCODE_DPAD_RIGHT"); time.sleep(2); key("KEYCODE_DPAD_CENTER"); find("Girar otra vez"); time.sleep(5); shot("37-ruleta"); back()
