@@ -98,6 +98,9 @@ class PlayerActivity : ComponentActivity() {
     private var sleepAfterEpisode = false
     private var swallowing = false
     private var preroll: Preroll? = null
+    private lateinit var pauseCard: PauseCard
+    private var lastInputAt = 0L
+    private var pausedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +134,7 @@ class PlayerActivity : ComponentActivity() {
                 }
                 watchForNext()
                 watchSleep()
+                watchPause()
             }
         }
     }
@@ -157,6 +161,7 @@ class PlayerActivity : ComponentActivity() {
                 if (isPlaying) {
                     retries = 0
                     message.visibility = View.GONE
+                    pauseCard.hide()
                 }
             }
 
@@ -269,6 +274,37 @@ class PlayerActivity : ComponentActivity() {
         view.useController = true
     }
 
+    // ---------- Pausa ----------
+
+    /** Tras unos segundos en pausa sin tocar nada, enseña la tarjeta; a los diez minutos deja dormir la pantalla. */
+    private fun watchPause() {
+        val now = SystemClock.elapsedRealtime()
+        val paused = !player.playWhenReady && player.playbackState == Player.STATE_READY && preroll == null
+        if (!paused) {
+            if (pausedAt != 0L) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            pausedAt = 0L
+            return
+        }
+        if (pausedAt == 0L) pausedAt = now
+        val quiet = now - maxOf(pausedAt, lastInputAt)
+        if (quiet > SCREEN_OFF_MS) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (pauseCard.visibility == View.VISIBLE) return pauseCard.update(player.currentPosition, player.duration)
+        val card = item.card ?: return
+        val free = panel.visibility != View.VISIBLE && message.visibility != View.VISIBLE && nextCard.visibility != View.VISIBLE && hasWindowFocus()
+        if (look.pauseCard && free && quiet > PAUSE_CARD_MS) pauseCard.show(card, accent, player.currentPosition, player.duration)
+    }
+
+    /** true si la pulsación quitó la tarjeta. OK y las teclas de reproducir siguen además con la película. */
+    private fun leavePause(play: Boolean): Boolean {
+        lastInputAt = SystemClock.elapsedRealtime()
+        if (pausedAt != 0L) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (pauseCard.visibility != View.VISIBLE) return false
+        pauseCard.hide()
+        swallowing = true
+        if (play) player.play()
+        return true
+    }
+
     // ---------- Apagado automático ----------
 
     private fun chooseSleep() {
@@ -322,6 +358,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val a = event.actionMasked
+        if (a == MotionEvent.ACTION_DOWN && leavePause(play = false)) return true
         return stillAwake(a == MotionEvent.ACTION_DOWN, a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) || super.dispatchTouchEvent(event)
     }
 
@@ -464,6 +501,8 @@ class PlayerActivity : ComponentActivity() {
             visibility = View.GONE
         }
         root.addView(sleepCard, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(88) })
+        pauseCard = PauseCard(this, intent.getIntExtra(FONT, 0).takeIf { it != 0 }?.let { runCatching { ResourcesCompat.getFont(this, it) }.getOrNull() })
+        root.addView(pauseCard, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(message, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
         view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { bar.visibility = it })
@@ -605,6 +644,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** PlayerView gestiona flechas, OK y teclas multimedia; con los controles ocultos, OK los muestra. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        if (!volume && event.action == KeyEvent.ACTION_DOWN && leavePause(play = event.keyCode in RESUME)) return true
         val leaving = event.keyCode == KeyEvent.KEYCODE_BACK && preroll != null
         if (!leaving && stillAwake(event.action == KeyEvent.ACTION_DOWN, event.action == KeyEvent.ACTION_UP)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK && panel.visibility == View.VISIBLE) {
@@ -674,6 +715,13 @@ class PlayerActivity : ComponentActivity() {
         private const val PREPARE_MS = 150_000L
         private const val ANNOUNCE_MS = 25_000L
         private const val SLEEP_WARN_MS = 30_000L
+        private const val PAUSE_CARD_MS = 8_000L
+        private const val SCREEN_OFF_MS = 600_000L
+        private val RESUME = setOf(
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_BUTTON_A,
+        )
+        private const val CARD = "card"
 
         /** [curtain] es el vídeo que presenta la película, o 0; [font], la letra del título. */
         fun intent(context: Context, item: PlayItem, accent: Int, curtain: Int = 0, font: Int = 0): Intent =
@@ -688,6 +736,7 @@ class PlayerActivity : ComponentActivity() {
             b.putStringArray(ITEM, arrayOf(i.url, i.label, i.playKey, i.ownLanguage.toString(), i.autoSubtitles.toString()))
             b.putSerializable(HEADERS, HashMap(i.headers))
             b.putSerializable(SUBTITLES, ArrayList(i.subtitles))
+            b.putSerializable(CARD, i.card)
         }
 
         @Suppress("DEPRECATION", "UNCHECKED_CAST")
@@ -701,6 +750,7 @@ class PlayerActivity : ComponentActivity() {
                 subtitles = (b.getSerializable(SUBTITLES) as? ArrayList<PlayerSubtitle>).orEmpty(),
                 ownLanguage = a[3] == "true",
                 autoSubtitles = a[4] == "true",
+                card = b.getSerializable(CARD) as? TitleCard,
             )
         }
     }

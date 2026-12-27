@@ -10,7 +10,9 @@ import com.cinepr.core.tr
 import com.cinepr.debrid.FileHint
 import com.cinepr.debrid.ResolveState
 import com.cinepr.metadata.TitleDetail
+import com.cinepr.player.CastFace
 import com.cinepr.player.PlayItem
+import com.cinepr.player.TitleCard
 import com.cinepr.player.PlaySession
 import com.cinepr.player.PlayerSubtitle
 import com.cinepr.sources.StreamItem
@@ -66,6 +68,22 @@ class PlaybackHelper(private val container: AppContainer) {
             subtitles = subtitles.map { PlayerSubtitle(it.file.path, it.language, it.label) },
             ownLanguage = own,
             autoSubtitles = settings.autoSubtitles,
+            card = card(w),
+        )
+    }
+
+    private fun card(w: Watching): TitleCard {
+        val d = w.detail
+        val m = container.metadata
+        val facts = listOfNotNull(d.title.year, d.runtime?.let { "${it / 60} h ${it % 60} min" }?.takeIf { w.season == null }, d.genres.take(2).joinToString(", ").ifBlank { null })
+        return TitleCard(
+            name = d.title.name,
+            episode = w.season?.let { tr("T$it E${w.episode}", "S$it E${w.episode}") },
+            facts = facts.joinToString("  ·  "),
+            overview = d.title.overview.take(400),
+            poster = m.image(d.title.poster, "w500"),
+            backdrop = m.image(d.title.backdrop, "w1280"),
+            cast = d.cast.take(5).map { CastFace(it.name, it.character.orEmpty(), m.image(it.profilePath, "w185")) },
         )
     }
 

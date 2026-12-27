@@ -198,7 +198,7 @@ private fun Look() {
         ) { on -> update { it.copy(introSound = on) } }
         if (settings.animations && settings.intro) Toggle(
             tr("Entradas de temporada", "Holiday intros"),
-            tr("Una distinta en Navidad, Reyes y Halloween.", "A different one for Christmas, Three Kings Day and Halloween."),
+            tr("Una distinta en Navidad, Año Nuevo, Reyes y Halloween.", "A different one for Christmas, New Year, Three Kings Day and Halloween."),
             settings.seasonalIntro,
         ) { on -> update { it.copy(seasonalIntro = on) } }
         Toggle(
@@ -206,6 +206,11 @@ private fun Look() {
             tr("El telón se abre antes de cada película. Cualquier botón lo salta.", "The curtain opens before each movie. Any button skips it."),
             settings.cinemaMode,
         ) { on -> update { it.copy(cinemaMode = on) } }
+        Toggle(
+            tr("Pausa de cine", "Movie pause screen"),
+            tr("Al dejarla en pausa: póster, reparto y a qué hora termina.", "While paused: poster, cast and when it will end."),
+            settings.pauseCard,
+        ) { on -> update { it.copy(pauseCard = on) } }
         Toggle(
             tr("Fichas con vida", "Living title pages"),
             tr("Colores del póster e imagen en movimiento. Apágalas si la TV va lenta.", "Poster colors and moving artwork. Turn them off if your TV feels slow."),

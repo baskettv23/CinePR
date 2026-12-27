@@ -58,6 +58,7 @@ import com.cinepr.app.ui.screens.SourcesScreen
 import com.cinepr.app.ui.screens.StreamsScreen
 import com.cinepr.app.ui.screens.VaultScreen
 import com.cinepr.app.ui.screens.WheelScreen
+import com.cinepr.app.ui.screens.YearScreen
 import com.cinepr.core.MediaType
 import com.cinepr.core.Title
 import com.cinepr.core.tr
@@ -90,6 +91,7 @@ object Routes {
     const val CALENDAR = "calendar"
     const val PROFILES = "profiles"
     const val RECEIVE = "receive"
+    const val YEAR = "year"
     fun send(link: Uri) = "send?h=${link.getQueryParameter("h")}&p=${link.getQueryParameter("p")}&k=${link.getQueryParameter("k")}"
 
     /** Lo único que se puede abrir desde el perfil de niños. */
@@ -146,7 +148,7 @@ fun AppRoot() {
         !settings.posterBackground || route == null -> 1f
         route == Routes.WHEEL -> if (p.scenes) 0.34f else 0.5f
         // Las fichas ya tienen su propia imagen, y el QR necesita un fondo liso.
-        route.startsWith("detail/") || route.startsWith("saga/") || route == Routes.RECEIVE -> 1f
+        route.startsWith("detail/") || route.startsWith("saga/") || route == Routes.RECEIVE || route == Routes.YEAR -> 1f
         else -> 0.86f
     }
     val tint = LocalRoomTint.current
@@ -187,6 +189,7 @@ fun AppRoot() {
             composable("detail/{type}/{id}", arguments = titleArgs) { e -> DetailScreen(e.mediaType(), e.titleId(), go, back) }
             composable(Routes.ROULETTE) { RouletteScreen(go, back) }
             composable(Routes.CALENDAR) { CalendarScreen(go, back) }
+            composable(Routes.YEAR) { YearScreen(go, back) }
             composable(Routes.PROFILES) { ProfilesScreen(back) }
             composable(Routes.RECEIVE) { ReceiveScreen(back) }
             composable(

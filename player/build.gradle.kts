@@ -18,6 +18,7 @@ android {
 
 dependencies {
     api(project(":core"))
+    implementation(libs.coil.base)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.hls)
     implementation(libs.media3.ui)

@@ -28,6 +28,7 @@ private const val FADE_MS = 700
 private fun film(season: Season, wide: Boolean): Int = when (season) {
     Season.NONE -> if (wide) R.raw.entrada_wide else R.raw.entrada_tall
     Season.CHRISTMAS -> if (wide) R.raw.navidad_wide else R.raw.navidad_tall
+    Season.NEW_YEAR -> if (wide) R.raw.ano_wide else R.raw.ano_tall
     Season.KINGS -> if (wide) R.raw.reyes_wide else R.raw.reyes_tall
     Season.HALLOWEEN -> if (wide) R.raw.halloween_wide else R.raw.halloween_tall
 }

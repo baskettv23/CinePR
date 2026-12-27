@@ -53,6 +53,9 @@ class CoreTest {
         assertEquals(Season.CHRISTMAS, Season.of(12, 1))
         assertEquals(Season.CHRISTMAS, Season.of(1, 4))
         assertEquals(Season.KINGS, Season.of(1, 6))
+        assertEquals(Season.NEW_YEAR, Season.of(12, 31))
+        assertEquals(Season.NEW_YEAR, Season.of(1, 1))
+        assertEquals(Season.CHRISTMAS, Season.of(12, 30))
         assertEquals(Season.CHRISTMAS, Season.of(1, 8))
         assertEquals(Season.NONE, Season.of(1, 15))
         assertEquals(Season.HALLOWEEN, Season.of(10, 31))
@@ -73,5 +76,31 @@ class CoreTest {
             assertTrue(Tones.contrast(s.accent, s.raised) >= 4.4f)
             assertTrue(Tones.contrast(s.accent, s.onAccent) >= 4.5f)
         }
+    }
+
+    @Test
+    fun elAnoSoloCuentaLoQueSePusoEseAno() {
+        fun day(y: Int, m: Int, d: Int) = java.util.Calendar.getInstance().apply { clear(); set(y, m - 1, d, 12, 0) }.timeInMillis
+        val film = Title(1, MediaType.MOVIE, "Peli", overview = "larga")
+        val show = Title(2, MediaType.TV, "Serie")
+        var d = LibraryData(watching = listOf(WatchEntry("movie:1", film), WatchEntry("tv:2:1:1", show, 1, 1), WatchEntry("tv:2:1:2", show, 1, 2)))
+        fun play(key: String, min: Long, of: Long, at: Long) { d = d.copy(log = d.logged(key, min * 60_000, of * 60_000, at)) }
+        play("movie:1", 95, 100, day(2026, 12, 20))
+        // Volver atrás o repasar un trozo no resta.
+        play("movie:1", 10, 100, day(2026, 12, 21))
+        play("tv:2:1:1", 60, 60, day(2026, 12, 22))
+        play("tv:2:1:2", 50, 60, day(2026, 12, 23))
+        // Medio minuto no es ver algo, y lo de enero es de otro año.
+        d = d.copy(log = d.log + ("2026|movie:9" to Watched(Title(9, MediaType.MOVIE, "Nada"), 30_000, false, day(2026, 5, 1))))
+        play("movie:1", 40, 100, day(2027, 1, 2))
+        val r = YearInReview.of(2026, d.log)
+        assertEquals(205L, r.ms / 60_000)
+        assertEquals(1, r.movies)
+        assertEquals(2, r.episodes)
+        assertEquals(listOf(2, 1), r.top.map { it.title.id })
+        assertEquals("", r.top.last().title.overview)
+        assertEquals(40L, YearInReview.of(2027, d.log).ms / 60_000)
+        assertEquals(2026, YearInReview.yearToShow(2027, 1))
+        assertEquals(d.log, d.merge(LibraryData()).log)
     }
 }

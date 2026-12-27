@@ -52,7 +52,9 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 
 - **La rueda**: el menú principal. Arrastra con el dedo, o usa izquierda, derecha y OK en el mando.
 - **Entrada animada**: video de apertura propio de 12 segundos con música de orquesta original (instrumentos de [FluidR3 GM](https://packages.debian.org/fluid-soundfont-gm), licencia MIT). Se salta con cualquier botón y se apaga en Ajustes > Aspecto.
-- **Entradas de temporada**: en Navidad (1 dic a 14 ene), Reyes (5 a 7 ene) y Halloween (24 a 31 oct) la entrada cambia sola.
+- **Entradas de temporada**: en Navidad (1 dic a 14 ene), Año Nuevo (31 dic y 1 ene), Reyes (5 a 7 ene) y Halloween (24 a 31 oct) la entrada cambia sola.
+- **Tu año en cine**: en diciembre y enero (y siempre desde Mi lista), un resumen con las horas, los géneros, lo más visto y un boleto para compartir. Se calcula en el equipo con lo reproducido en CinePR.
+- **Pausa de cine**: a los 8 segundos en pausa, el póster, el reparto y la hora a la que terminaría. A los 10 minutos deja que la pantalla se apague.
 - **Función de cine**: antes de cada película se abre el telón y sale su título, mientras el vídeo se carga detrás. No sale al reanudar.
 - **Fichas con vida**: cada ficha toma los colores de su póster y la imagen se mueve despacio con polvo de luz.
 - **Cartelera**: en Películas y Series, un cartel ancho va pasando los estrenos con su logo (de TMDb).

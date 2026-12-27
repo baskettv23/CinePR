@@ -149,6 +149,8 @@ adb("shell", "input", "keyevent", *["KEYCODE_DPAD_CENTER"] * 20); time.sleep(2);
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(1); shot("51-subs-aspecto")
 key("KEYCODE_BACK"); time.sleep(1); assert in_player(), "Atrás cerró el vídeo en vez del panel"
 key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(6); shot("52-subs-reproduciendo")
+# En pausa y sin tocar nada sale la tarjeta; «atrás» la quita sin salir del vídeo.
+key("KEYCODE_MEDIA_PAUSE"); time.sleep(13); shot("74-pausa"); key("KEYCODE_BACK"); time.sleep(1.5); shot("74b-tras-pausa"); assert in_player(), "Atrás cerró el vídeo en vez de la tarjeta"
 while in_player():
     back()
 time.sleep(2)
@@ -279,7 +281,14 @@ shot("46-tv-quieta-despues")
 key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("saga"); back(); back(); find("SAGAS")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
-key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2); shot("14-tv-rueda-ajustes")
+key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2)
+import datetime
+if datetime.date.today().month in (12, 1):
+    find("TU 20"); key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("75-ano-portada")
+    for n in ("tiempo", "cuenta", "genero", "mas-visto", "cara", "boleto"):
+        key("KEYCODE_DPAD_RIGHT"); time.sleep(3); shot("76-ano-" + n)
+    back(); time.sleep(2); key("KEYCODE_DPAD_LEFT"); time.sleep(2)
+find("AJUSTES"); shot("14-tv-rueda-ajustes")
 key("KEYCODE_DPAD_CENTER"); find("Aspecto"); time.sleep(2); shot("15-tv-aspecto")
 tap("Matiné"); time.sleep(2); shot("16-tv-matine")
 tap("Debrid"); time.sleep(1); shot("17-tv-debrid")

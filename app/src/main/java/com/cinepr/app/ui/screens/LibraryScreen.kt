@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cinepr.app.ui.ButtonStyle
+import com.cinepr.app.ui.CineButton
 import com.cinepr.app.ui.LocalContainer
 import com.cinepr.app.ui.LocalPalette
 import com.cinepr.app.ui.Notice
@@ -25,11 +27,14 @@ import com.cinepr.core.tr
 
 @Composable
 fun LibraryScreen(go: (String) -> Unit, back: () -> Unit) {
+    val kids = LocalContainer.current.profiles.current.kids
     val data by LocalContainer.current.library.data.collectAsStateWithLifecycle()
     val p = LocalPalette.current
     val watching = data.watching.filter { it.season != null || it.playKey !in data.seen }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(tr("Mi lista", "My list"), back)
+        ScreenHeader(tr("Mi lista", "My list"), back) {
+            if (data.log.isNotEmpty() && !kids) CineButton(tr("Tu año", "Your year"), style = ButtonStyle.QUIET) { go(Routes.YEAR) }
+        }
         if (data.saved.isEmpty() && watching.isEmpty()) {
             Notice(
                 tr("Aquí irá lo tuyo", "Your titles go here"),

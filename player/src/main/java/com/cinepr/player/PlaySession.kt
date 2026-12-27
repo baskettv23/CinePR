@@ -15,6 +15,8 @@ data class PlayItem(
     val ownLanguage: Boolean = false,
     /** Activar subtítulos cuando el audio esté en otro idioma. */
     val autoSubtitles: Boolean = true,
+    /** Para la pantalla de pausa; null si no se sabe qué título es. */
+    val card: TitleCard? = null,
 )
 
 /**

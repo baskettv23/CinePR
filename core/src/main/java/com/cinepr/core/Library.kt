@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
@@ -21,6 +22,8 @@ data class LibraryData(
     val watching: List<WatchEntry> = emptyList(),
     /** Claves de lo ya visto: "movie:19" o "tv:1399:1:2". */
     val seen: Set<String> = emptySet(),
+    /** Todo lo reproducido, por año: "2026|movie:19". A diferencia de [watching], no se recorta a los últimos. */
+    val log: Map<String, Watched> = emptyMap(),
 ) {
     /** Lo último que se vio de verdad, para recomendar a partir de ello. */
     fun lastWatched(type: MediaType): Title? = watching.filter { it.title.type == type && it.positionMs > 0 }.maxByOrNull { it.updatedAt }?.title
@@ -31,13 +34,27 @@ data class LibraryData(
         return list.distinctBy { it.key }.filter { t -> t.key !in started && seen.none { it == t.key || it.startsWith(t.key + ":") } }
     }
 
+    /** El registro con este punto apuntado. Se guarda lo más lejos que se llegó, no cada repaso. */
+    fun logged(playKey: String, positionMs: Long, durationMs: Long, at: Long): Map<String, Watched> {
+        val title = watching.firstOrNull { it.playKey == playKey }?.title ?: return log
+        if (positionMs <= 0 || at <= 0) return log
+        val key = "${Calendar.getInstance().apply { timeInMillis = at }.get(Calendar.YEAR)}|$playKey"
+        val before = log[key]
+        val done = before?.done == true || (durationMs > 0 && positionMs > durationMs * 9 / 10)
+        val next = log + (key to Watched(title.copy(overview = ""), maxOf(before?.ms ?: 0, positionMs), done, at))
+        return if (next.size <= MAX_LOG) next else next.entries.sortedByDescending { it.value.at }.take(MAX_LOG).associate { it.key to it.value }
+    }
+
     /** Une dos listas. De lo que está a medias en las dos, vale lo más reciente. */
     fun merge(other: LibraryData) = LibraryData(
         saved = (saved + other.saved).distinctBy { it.key },
         watching = (watching + other.watching).sortedByDescending { it.updatedAt }.distinctBy { it.playKey },
         seen = seen + other.seen,
+        log = (log.keys + other.log.keys).associateWith { k -> listOfNotNull(log[k], other.log[k]).maxBy { it.ms } },
     )
 }
+
+private const val MAX_LOG = 1_500
 
 /** Mi lista, lo que está a medias y lo ya visto. Un JSON privado de la app por perfil. */
 class Library private constructor(context: Context) {
@@ -89,6 +106,7 @@ class Library private constructor(context: Context) {
 
     fun saveProgress(playKey: String, positionMs: Long, durationMs: Long) = change { d ->
         d.copy(
+            log = d.logged(playKey, positionMs, durationMs, System.currentTimeMillis()),
             watching = d.watching.map {
                 if (it.playKey == playKey) it.copy(positionMs = positionMs, durationMs = durationMs, updatedAt = System.currentTimeMillis()) else it
             },
@@ -126,6 +144,8 @@ class Library private constructor(context: Context) {
 
     private fun load(): LibraryData = runCatching {
         Network.json.decodeFromString(LibraryData.serializer(), file.readText())
+            // Quien viene de una versión sin registro lo empieza con lo que tenía a medias.
+            .let { d -> if (d.log.isEmpty()) d.watching.fold(d) { a, e -> a.copy(log = a.logged(e.playKey, e.positionMs, e.durationMs, e.updatedAt)) } else d }
             .let { d -> d.copy(seen = d.seen + d.watching.filter { it.fraction > 0.95f }.map { it.playKey }) }
     }.getOrDefault(LibraryData())
 

@@ -107,6 +107,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
+import com.cinepr.core.YearInReview
+import java.util.Calendar
 
 private const val CUT = 0.68f
 
@@ -165,6 +167,12 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             tr("Continuar", "Continue"), Continue.status(e), e.title.backdrop, e.fraction,
         )
     }
+    // En diciembre y enero, el resumen del año queda justo a la izquierda del primero.
+    val year = remember(library.log) {
+        val now = Calendar.getInstance()
+        val month = now.get(Calendar.MONTH) + 1
+        if (!YearInReview.inSeason(month)) null else YearInReview.of(YearInReview.yearToShow(now.get(Calendar.YEAR), month), library.log)
+    }?.let { r -> Stop(Routes.YEAR, tr("Tu ${r.year}", "Your ${r.year}"), tr("Tu año en cine", "Your year in movies"), r.top.firstOrNull()?.title?.backdrop ?: movies.getOrNull(6)) }
     val all = listOfNotNull(
         next,
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
@@ -202,6 +210,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             shows.getOrNull(2),
         ),
         Stop(Routes.SETTINGS, tr("Ajustes", "Settings"), tr("Tema ${p.name}", "${p.name} theme"), movies.getOrNull(4)),
+        year,
     )
     val stops = if (kids) all.filter { Routes.allowedForKids(it.route) } else all
 
