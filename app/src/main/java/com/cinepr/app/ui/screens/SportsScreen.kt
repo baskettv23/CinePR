@@ -213,19 +213,21 @@ fun SportsScreen(go: (String) -> Unit, back: () -> Unit) {
                     vm.viewModelScope.launch { vm.refresh(force = true) }
                     vm.reloadList(force = true)
                 }
-                CineButton(tr("Mi lista de canales", "My channel list"), style = ButtonStyle.QUIET) { go(Routes.SPORTS_LIST) }
+                CineButton(if (isWide()) tr("Mi lista de canales", "My channel list") else tr("Canales", "Channels"), style = ButtonStyle.QUIET) { go(Routes.SPORTS_LIST) }
             }
         }
         LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (mine.loading) item(key = "bajando") {
-                Column(Modifier.padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(tr("Leyendo tu lista y quedándome solo con los deportes", "Reading your list and keeping only sports"), style = Type.small, color = p.muted)
-                    ProgressLine(null)
+            // Un solo elemento que siempre está: si el destacado se insertara después, la lista se quedaría por debajo de él.
+            item(key = "arriba") {
+                Column(Modifier.fillMaxWidth().heightIn(min = 1.dp).padding(horizontal = side), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (mine.loading) {
+                        Text(tr("Leyendo tu lista y quedándome solo con los deportes", "Reading your list and keeping only sports"), style = Type.small, color = p.muted)
+                        ProgressLine(null)
+                    }
+                    mine.error?.let { e -> Text(tr("Tu lista no se pudo actualizar: ", "Your list couldn't be updated: ") + e, style = Type.small, color = p.text) }
+                    if (hero != null) Hero(hero, picks[hero.id].orEmpty(), preview.takeIf { settings.sportsPreview }, Modifier, onWatch = ::watch) { open = hero }
+                    if (games == null && state.error == null) Loading()
                 }
-            }
-            mine.error?.let { e -> item(key = "error-lista") { Text(tr("Tu lista no se pudo actualizar: ", "Your list couldn't be updated: ") + e, style = Type.small, color = p.text, modifier = Modifier.padding(horizontal = side)) } }
-            if (hero != null) item(key = "destacado") {
-                Hero(hero, picks[hero.id].orEmpty(), preview.takeIf { settings.sportsPreview }, Modifier.padding(horizontal = side), onWatch = ::watch) { open = hero }
             }
             item(key = "deportes") {
                 val present = Sport.entries.filter { s -> games.orEmpty().any { it.league.sport == s } || channels.any { it.sport == s } }
@@ -238,7 +240,7 @@ fun SportsScreen(go: (String) -> Unit, back: () -> Unit) {
                 games == null && state.error != null -> item(key = "fallo") {
                     Notice(tr("No hay marcadores ahora", "No scores right now"), state.error.orEmpty(), action = tr("Reintentar", "Retry"), onAction = { vm.viewModelScope.launch { vm.refresh(force = true) } })
                 }
-                games == null -> item(key = "cargando") { Loading() }
+                games == null -> Unit
                 shown.isEmpty() -> item(key = "nada") { Text(tr("Hoy no hay partidos aquí.", "No games here today."), style = Type.body, color = p.muted, modifier = Modifier.padding(horizontal = side)) }
             }
             gameRow("live", tr("En vivo ahora", "Live now"), live, picks) { open = it }
