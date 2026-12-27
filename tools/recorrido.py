@@ -99,7 +99,7 @@ tap("Fuentes"); find("Añadir fuente"); field = next(c for _, c, e in nodes() if
 adb("shell", "input", "text", "http://10.0.2.2:8099/addon/manifest.json"); key("KEYCODE_ENTER"); find("Addon de prueba añadida")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4); shot("e-rueda-pr")
 tap("PELÍCULAS"); find("Tendencias"); time.sleep(2); tap("La marea alta"); find("Buscar fuentes"); tap("Buscar fuentes"); find("resultados"); tap("HLS"); time.sleep(12); assert in_player(), "no abre"
-key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1); key("KEYCODE_DPAD_UP", *["KEYCODE_DPAD_RIGHT"] * 4); shot("f-boton-apagado"); key("KEYCODE_DPAD_CENTER"); time.sleep(1); shot("g-opciones"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); t0 = time.time()
+key("KEYCODE_DPAD_CENTER", "KEYCODE_DPAD_CENTER"); time.sleep(1); key("KEYCODE_DPAD_UP", *["KEYCODE_DPAD_RIGHT"] * 5); shot("f-boton-apagado"); key("KEYCODE_DPAD_CENTER"); time.sleep(1); shot("g-opciones"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); t0 = time.time()
 time.sleep(2); shot("h-apagado-puesto"); time.sleep(max(0, 38 - time.time() + t0)); shot("i-aviso"); assert in_player()
 time.sleep(max(0, 66 - time.time() + t0)); assert not in_player(), "No se detuvo"; print("APAGADO ok", flush=True); crash()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); find("PELÍCULAS", 40); time.sleep(4); tap("PELÍCULAS"); find("Porque viste La marea alta"); time.sleep(3); shot("j-porque-viste")
