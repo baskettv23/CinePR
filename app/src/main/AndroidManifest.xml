@@ -30,7 +30,7 @@
 
         <!-- Solo para compartir la imagen de «Tu año en cine» -->
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".ShareProvider"
             android:authorities="${applicationId}.compartir"
             android:exported="false"
             android:grantUriPermissions="true">
