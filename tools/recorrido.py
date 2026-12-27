@@ -95,6 +95,16 @@ tap("Volver"); tap("Buscar fuentes"); find("resultados"); time.sleep(1); shot("0
 adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 
 
+def focused():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    xml = adb("shell", "cat", "/sdcard/ui.xml")
+    out = [m[0] for m in re.finditer(r"<node [^>]*>", xml) if ' focused="true"' in m[0]]
+    if not out: return "nada"
+    m = out[-1]; i = xml.index(m)
+    names = re.findall(r'(?:text|content-desc)="([^"]+)"', xml[i:i + 1500])
+    return (names[0] if names else "?") + " " + re.search(r'bounds="([^"]*)"', m)[1]
+
+
 def in_player():
     return "PlayerActivity" in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200]
 
@@ -178,7 +188,7 @@ key("KEYCODE_DPAD_CENTER"); shot("35-titulo-e2")
 while in_player():
     back()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
-find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
+find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
 find("Universo Marvel", 40); find(" películas", 40); time.sleep(3); shot("27-sagas")
 y = str(find("Acción")[1])
 for _ in range(8):
@@ -218,24 +228,64 @@ for d in "1234":
     tap(d)
 find("Actualizar")
 
+# Deportes: marcadores, lista del usuario con solo los deportes, y un canal en directo.
+def open_sports():
+    adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
+    for _ in range(4):
+        if any(t == "DEPORTES" and 300 < c[0] < 780 for t, c, _ in nodes()):
+            break
+        key("KEYCODE_DPAD_RIGHT"); time.sleep(1)
+    shot("80-rueda-deportes"); key("KEYCODE_DPAD_CENTER"); find("En vivo ahora")
+
+
+def write(label, text):
+    adb("shell", "input", "tap", *map(str, find(label))); time.sleep(1); adb("shell", "input", "text", "'" + text + "'"); time.sleep(1)
+
+
+open_sports(); time.sleep(2); shot("81-deportes-sin-lista")
+tap("Canales"); find("Añade tu lista"); shot("82-lista-vacia")
+write("Enlace de la lista", "http://10.0.2.2:8099/lista.m3u"); key("KEYCODE_ENTER")
+find("7 canales de deportes", 40); find("8,012 canales"); shot("83-lista-guardada")
+adb("shell", "input", "swipe", "500", "1500", "500", "900", "400"); time.sleep(1.5)
+tap("Usuario y clave"); write("Servidor", "10.0.2.2:8099"); write("Usuario", "prueba"); write("Clave", "mala"); key("KEYCODE_ENTER"); find("no acepta ese usuario"); shot("84-clave-mala")
+tap("Volver"); tap("Canales"); find("Cambiar por otra"); tap("Usuario y clave")
+write("Servidor", "10.0.2.2:8099"); write("Usuario", "prueba"); write("Clave", "buena"); key("KEYCODE_ENTER"); time.sleep(5)
+find("trae 12 canales"); shot("85-xtream"); tap("Volver"); find("En vivo ahora"); time.sleep(6); shot("86-deportes")
+tap("Ver en vivo"); time.sleep(8); assert in_player(), "El canal no se abrió"; shot("87-canal"); back(); time.sleep(3)
+if in_player():
+    back(); time.sleep(2)
+find("En vivo ahora")
+adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5); shot("88-deportes-abajo")
+adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5); shot("89-deportes-canales"); assert not any("HBO" in t or "Película" in t for t, _, _ in nodes())
+tap("Buscar en mis canales"); find("Gol TV"); shot("90-canales"); back(); back()
+
+adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(3)
+for _ in range(4):
+    if any(t == "DEPORTES" and 600 < c[0] < 1300 for t, c, _ in nodes()): break
+    key("KEYCODE_DPAD_RIGHT"); time.sleep(1)
+shot("91-tv-rueda"); key("KEYCODE_DPAD_CENTER"); find("En vivo ahora"); time.sleep(6); shot("92-tv-deportes")
+seen = []
+for n in range(9):
+    seen.append(focused()); print("foco deportes", seen[-1], flush=True)
+    if n in (3, 5, 8): shot(f"93-tv-foco{n}")
+    key("KEYCODE_DPAD_DOWN"); time.sleep(0.8)
+for _ in range(14):
+    if focused().startswith("Ver en vivo"): break
+    key("KEYCODE_DPAD_UP"); time.sleep(0.6)
+assert focused().startswith("Ver en vivo"), f"No se llega a Ver en vivo: {seen}"
+key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); time.sleep(0.8); print("foco partido", focused(), flush=True); key("KEYCODE_DPAD_CENTER"); time.sleep(2); shot("94-tv-partido")
+print("foco dialogo", focused(), flush=True); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_CENTER"); time.sleep(12); shot("95-tv-canal-caido"); assert in_player(), "No saltó del canal caído"
+back(); time.sleep(3)
+if in_player(): back(); time.sleep(2)
+find("Deportes")
+
 # Con teclas, como el mando de una TV, y a tamaño de TV.
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(4)
 shot("47-tv-fondo"); time.sleep(9); shot("48-tv-fondo-cambia")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); shot("11-tv-rueda-series")
 key("KEYCODE_DPAD_CENTER"); find("Tendencias"); time.sleep(3)
-
-
-def focused():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    xml = adb("shell", "cat", "/sdcard/ui.xml")
-    out = [m[0] for m in re.finditer(r"<node [^>]*>", xml) if ' focused="true"' in m[0]]
-    if not out: return "nada"
-    m = out[-1]; i = xml.index(m)
-    names = re.findall(r'(?:text|content-desc)="([^"]+)"', xml[i:i + 1500])
-    return (names[0] if names else "?") + " " + re.search(r'bounds="([^"]*)"', m)[1]
-
-
 for _ in range(12):
     where = focused(); print("foco series", where, flush=True)
     if where.startswith("Cartelera"):
@@ -263,7 +313,7 @@ def escapes(screen):
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("ficha")
 key("KEYCODE_DPAD_UP"); time.sleep(0.8); assert focused().startswith("Volver"); key("KEYCODE_DPAD_CENTER"); find("Doce faros"); assert not any(t == "Guardar" for t, _, _ in nodes()), "La flecha no volvió"; back()
 find("SERIES")
-key("KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
 
 
 def heights():
@@ -281,7 +331,7 @@ shot("46-tv-quieta-despues")
 key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("saga"); back(); back(); find("SAGAS")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
-key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2)
+key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2)
 import datetime
 if datetime.date.today().month in (12, 1):
     find("TU 20"); key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("75-ano-portada")

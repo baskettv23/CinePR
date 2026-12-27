@@ -54,6 +54,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 - **Entrada animada**: video de apertura propio de 12 segundos con música de orquesta original (instrumentos de [FluidR3 GM](https://packages.debian.org/fluid-soundfont-gm), licencia MIT). Se salta con cualquier botón y se apaga en Ajustes > Aspecto.
 - **Entradas de temporada**: en Navidad (1 dic a 14 ene), Año Nuevo (31 dic y 1 ene), Reyes (5 a 7 ene) y Halloween (24 a 31 oct) la entrada cambia sola.
 - **Tu año en cine**: en diciembre y enero (y siempre desde Mi lista), un resumen con las horas, los géneros, lo más visto y un boleto para compartir. Se calcula en el equipo con lo reproducido en CinePR.
+- **Deportes**: marcadores en vivo, próximos y resultados (NBA, NFL, MLB, NHL, fútbol, UFC, F1 y universitarios) y los canales de **tu** lista. Pon un enlace M3U o servidor, usuario y clave (Xtream): CinePR descarta películas, series y canales que no sean de deportes, separa el resto por deporte y busca cuál da cada partido. La criba y la búsqueda van por palabras del nombre y del grupo, así que pueden fallar. No trae ninguna lista. Se guarda cifrada en el equipo y se renueva cada día.
 - **Pausa de cine**: a los 8 segundos en pausa, el póster, el reparto y la hora a la que terminaría. A los 10 minutos deja que la pantalla se apague.
 - **Función de cine**: antes de cada película se abre el telón y sale su título, mientras el vídeo se carga detrás. No sale al reanudar.
 - **Fichas con vida**: cada ficha toma los colores de su póster y la imagen se mueve despacio con polvo de luz.
@@ -169,6 +170,8 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - **OMDb** ([condiciones](https://www.omdbapi.com/legal.htm)). Los términos de la web limitan el uso a fines personales y no comerciales. No detallan la API por separado: si vas a distribuir la app, consúltales.
 - **Real-Debrid** ([condiciones](https://real-debrid.com/terms), [API](https://api.real-debrid.com/)). La cuenta es personal y no debe usarse desde varias IP a la vez. Su documentación pide no usar el token privado en aplicaciones públicas: por eso la app ofrece conectar con un código (OAuth) y es la opción preferible. Bloquea archivos señalados por derechos de autor.
 - **TorBox** ([web](https://torbox.app), [API](https://api-docs.torbox.app/)). Revisa sus condiciones, su política de privacidad y los límites de tu plan.
+- **Marcadores de ESPN**. Salen del servicio que usa su propia web, que no está documentado ni autorizado de forma expresa para otras apps: puede cambiar o cerrarse, y conviene un proveedor con contrato si vas a distribuir la app. Los nombres y logos de equipos y ligas son marcas de sus dueños.
+- **Listas de canales**. Usa solo listas de un servicio con derecho a emitir esos canales. Muchas listas que se venden baratas no lo tienen.
 - **OpenSubtitles**. Los subtítulos vienen de su addon público para Stremio y de los addons que añadas. Es un servicio de terceros sin garantía; revisa sus condiciones en su web antes de distribuir la app.
 - **BetterPosters** (btttr.cc). Servicio de terceros que genera los pósters con género y nota. Recibe el ID de IMDb de lo que aparece en pantalla y tu IP. Se apaga en Ajustes, «Aspecto». Si lo mantienes al distribuir, pide permiso a su autor.
 - **Contenido**. Descargar o ver obras protegidas sin permiso es ilegal en muchos países, y usar un servicio debrid no lo cambia. Quien añade una fuente responde de lo que reproduce. Quien distribuye la app con fuentes ya puestas, o la anuncia para ver contenido sin licencia, asume su propia responsabilidad.
@@ -184,6 +187,7 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - **Listos en TorBox**: `checkcached` y `add_only_if_cached` se tomaron de documentación de terceros. En Real-Debrid no se consulta: la app añade el torrent y, si no está listo en unos segundos, lo quita.
 - **OpenSubtitles y BetterPosters**: se comprobó en vivo el formato de una respuesta de cada uno, fuera de la app.
 - **Fila «Seguir viendo» del Google TV**: no está hecha. [Google exige aprobar antes cada app](https://developer.android.com/training/tv/discovery/watch-next-add-programs) para mostrarla.
+- **Deportes**: se vieron en vivo las respuestas de ESPN para la NBA y la UFC, no las de las demás ligas. La cuenta Xtream sigue el formato habitual de esos servidores y se probó contra uno simulado, no contra uno real.
 - **Internet Archive**: se comprobó que su buscador devuelve el hash del torrent (`btih`). No se probó la descarga completa a través de un servicio debrid.
 - **Cloudstream**: los campos de `repo.json` y `plugins.json` se tomaron de su código fuente.
 - **Límites conocidos**: el perfil de niños depende de que TMDb tenga bien clasificado cada título, así que no sustituye a un adulto; y la app no descarga torrents en el propio equipo (hace falta un servicio debrid).
