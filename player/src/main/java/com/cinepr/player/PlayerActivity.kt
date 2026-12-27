@@ -254,6 +254,9 @@ class PlayerActivity : ComponentActivity() {
         val font = intent.getIntExtra(FONT, 0).takeIf { it != 0 }?.let { runCatching { ResourcesCompat.getFont(this, it) }.getOrNull() }
         val film = Preroll(this, video, item.label, font) { endPreroll(start = true) }
         preroll = film
+        // Parado tras el telón, el reproductor enseñaría sus controles justo al empezar.
+        view.controllerAutoShow = false
+        view.hideController()
         addContentView(film, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
@@ -261,9 +264,10 @@ class PlayerActivity : ComponentActivity() {
         val film = preroll ?: return
         preroll = null
         (film.parent as? ViewGroup)?.removeView(film)
+        view.controllerAutoShow = true
         if (!start) return
-        view.hideController()
         player.play()
+        view.hideController()
     }
 
     // ---------- Apagado automático ----------
