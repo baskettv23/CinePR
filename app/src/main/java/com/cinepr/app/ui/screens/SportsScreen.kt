@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -516,6 +517,7 @@ internal fun ChannelTile(channel: Channel, modifier: Modifier = Modifier, onClic
 }
 
 /** Dónde ver un partido: los canales de la lista que parecen darlo o, si no hay, los de ese deporte. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun GameDialog(
     game: Game, picks: List<Pick>, sameSport: List<Channel>, configured: Boolean,
