@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +65,7 @@ import com.cinepr.player.PlayItem
 import com.cinepr.player.PlaySession
 import com.cinepr.player.PlayerActivity
 import com.cinepr.player.PlayerBridge
+import kotlinx.coroutines.flow.first
 
 object Routes {
     const val WHEEL = "wheel"
@@ -108,7 +110,10 @@ fun AppRoot() {
     val updates: UpdateViewModel = viewModel { UpdateViewModel(container) }
     var showUpdates by rememberSaveable { mutableStateOf(false) }
 
+    val curtain = LocalCurtain.current
     LaunchedEffect(Unit) {
+        // El aviso no debe salir encima de la entrada.
+        snapshotFlow { curtain.intro }.first { !it }
         if (settings.checkUpdates) {
             updates.checkQuietly { version ->
                 Toast.makeText(context, tr("Hay una versión nueva: $version", "New version available: $version"), Toast.LENGTH_LONG).show()
@@ -204,7 +209,6 @@ fun AppRoot() {
         }
         if (showUpdates) UpdateDialog(updates) { showUpdates = false }
     }
-    val curtain = LocalCurtain.current
     // El QR se lee con otro equipo, y la búsqueda de fuentes puede tardar: ahí no se tapa nada.
     WatchIdle(curtain, paused = !settings.screensaver || route == null || route == Routes.RECEIVE || route.startsWith("streams/") || route.startsWith("send"))
     if (curtain.saver) Screensaver(curtain::open)
