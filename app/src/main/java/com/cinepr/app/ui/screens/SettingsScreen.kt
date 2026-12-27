@@ -188,12 +188,12 @@ private fun Look() {
         ) { on -> update { it.copy(animations = on) } }
         if (settings.animations) Toggle(
             tr("Entrada animada", "Animated intro"),
-            tr("La marquesina que se enciende al abrir. Cualquier botón la salta.", "The marquee that lights up on launch. Any button skips it."),
+            tr("El video de cine al abrir. Cualquier botón lo salta.", "The cinematic opening. Any button skips it."),
             settings.intro,
         ) { on -> update { it.copy(intro = on) } }
         if (settings.animations && settings.intro) Toggle(
             tr("Sonido de la entrada", "Intro sound"),
-            tr("Proyector y orquesta mientras se enciende la marquesina.", "Projector and orchestra while the marquee lights up."),
+            tr("La música de orquesta del video.", "The video's orchestral music."),
             settings.introSound,
         ) { on -> update { it.copy(introSound = on) } }
         Toggle(
