@@ -161,7 +161,7 @@ find("Buscar fuentes")
 adb("shell", "input", "swipe", "500", "1800", "500", "700", "400"); time.sleep(1.5)
 tap("Actor 0"); find("títulos"); time.sleep(2); shot("32-actor"); back(); back()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
-find("CONTINUAR"); shot("59-continuar"); key("KEYCODE_DPAD_CENTER"); time.sleep(22); shot("60-continuar-reproduce")
+find("CONTINUAR"); shot("59-continuar"); key("KEYCODE_DPAD_CENTER"); time.sleep(12); shot("60-continuar-reproduce")
 assert in_player(), "Continuar no puso el vídeo"
 # Un solo «atrás» debe volver al menú, no a la lista de enlaces ni fuera de la app.
 back(); time.sleep(5)
