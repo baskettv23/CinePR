@@ -207,7 +207,7 @@ tap("Doce faros"); find("Buscar fuentes"); time.sleep(2); shot("25-ficha-desde-l
 find("LISTAS")
 tap("Actualizar"); time.sleep(6); shot("10-actualizar"); tap("Cerrar")
 # Estrenos, pasar datos por QR (el emulador se los manda a sí mismo) y perfil de niños.
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("ESTRENOS"); key("KEYCODE_DPAD_CENTER"); find("T3 E4", 30); time.sleep(2); shot("38-estrenos"); back()
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("ESTRENOS"); key("KEYCODE_DPAD_CENTER"); find("T3 E4", 30); time.sleep(2); shot("38-estrenos"); back()
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); find("AJUSTES"); key("KEYCODE_DPAD_CENTER"); find("Aspecto")
 y = str(find("Aspecto")[1])
 for _ in range(2):
@@ -228,6 +228,22 @@ for d in "1234":
     tap(d)
 find("Actualizar")
 
+# Colecciones: se importan de un JSON con la forma de los de Nuvio.
+def open_collections(lo, hi):
+    adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
+    for _ in range(9):
+        if any(t == "COLECCIONES" and lo < c[0] < hi for t, c, _ in nodes()):
+            break
+        key("KEYCODE_DPAD_RIGHT"); time.sleep(1)
+    shot(f"77-colecciones-rueda-{hi}"); key("KEYCODE_DPAD_CENTER"); time.sleep(3)
+
+
+open_collections(200, 780); find("Trae tus colecciones"); shot("77-importar")
+tap("Traer las de Kaptain"); find("Servicios de streaming", 40); time.sleep(3); shot("78-colecciones")
+assert not any("Perdido" in t or "Premios" in t for t, _, _ in nodes())
+tap("Acción"); find("Películas populares"); time.sleep(3); shot("78-carpeta"); tap("Series nuevas"); time.sleep(3); shot("78-carpeta-series"); tap("Volver"); find("Géneros")
+tap("Importar"); find("4 colecciones, 35 carpetas"); find("Otras 2 carpetas no se muestran"); shot("78-gestion"); tap("Volver"); find("Géneros")
+adb("shell", "input", "swipe", "500", "1700", "500", "700", "400"); time.sleep(1.5); find("Directores"); tap("Directora Rosa"); find("Mejor valoradas"); time.sleep(3); shot("78-directora"); tap("Volver"); find("Directores")
 # Deportes: marcadores, lista del usuario con solo los deportes, y un canal en directo.
 def open_sports():
     adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
@@ -280,6 +296,18 @@ seen = re.findall(r"canal (\d+)\.m3u8", open("/tmp/mock.log").read()); print("fo
 back(); time.sleep(3)
 if in_player(): back(); time.sleep(2)
 find("Deportes")
+
+adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+open_collections(600, 1300); find("Géneros"); time.sleep(3); shot("79-tv-colecciones")
+seen = []
+for n in range(6):
+    seen.append(focused()); print("foco colecciones", seen[-1], flush=True); key("KEYCODE_DPAD_DOWN"); time.sleep(0.8)
+shot("79-tv-abajo"); assert any("Actriz" in s for s in seen), f"No se llega a las carpetas: {seen}"
+for _ in range(10):
+    if focused().startswith("Acción"): break
+    key("KEYCODE_DPAD_UP"); time.sleep(0.6)
+key("KEYCODE_DPAD_CENTER"); find("Películas populares"); time.sleep(3); shot("79-tv-carpeta"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); time.sleep(1); print("foco carpeta", focused(), flush=True); shot("79-tv-carpeta-foco")
+back(); find("Géneros"); time.sleep(1); print("foco al volver", focused(), flush=True)
 
 # Con teclas, como el mando de una TV, y a tamaño de TV.
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")

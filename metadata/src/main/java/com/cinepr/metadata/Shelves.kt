@@ -193,6 +193,7 @@ object ShelfNames {
         "family & animation" to "familia y animación", "fantasy & adventure" to "fantasía y aventura", "stand-up comedy" to "monólogos", "game shows" to "concursos",
     )
     private val exact = mapOf(
+        "top all time movies" to "Las mejores de siempre", "top all time series" to "Las mejores series de siempre", "top of the year movies" to "Películas del año", "top of the year series" to "Series del año",
         "for you" to "Para ti", "new movies" to "Películas nuevas", "new series" to "Series nuevas", "new tv" to "Series nuevas", "trending movies" to "Películas en tendencia",
         "trending tv" to "Series en tendencia", "trending series" to "Series en tendencia", "academy awards" to "Premios Óscar", "golden globes" to "Globos de Oro",
         "movies" to "Películas", "series" to "Series", "shows" to "Series", "tv shows" to "Series", "trending" to "Tendencias", "popular" to "Populares",
