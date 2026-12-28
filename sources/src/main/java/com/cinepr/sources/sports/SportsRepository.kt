@@ -37,7 +37,11 @@ data class ListConfig(val m3u: String = "", val server: String = "", val user: S
 }
 
 @Serializable
-data class SportsList(val channels: List<Channel> = emptyList(), val total: Int = 0, val updatedAt: Long = 0)
+data class SportsList(
+    val channels: List<Channel> = emptyList(), val total: Int = 0, val updatedAt: Long = 0,
+    /** Conexiones a la vez que admite la cuenta; 0 si no se sabe y -1 si aún no se preguntó. */
+    val connections: Int = -1,
+)
 
 data class ListState(val configured: Boolean = false, val loading: Boolean = false, val list: SportsList = SportsList(), val error: String? = null)
 
@@ -45,7 +49,7 @@ data class ListState(val configured: Boolean = false, val loading: Boolean = fal
 internal data class XtreamLogin(@SerialName("user_info") val user: XtreamUser? = null)
 
 @Serializable
-internal data class XtreamUser(val auth: String = "0", val status: String = "", @SerialName("allowed_output_formats") val formats: List<String> = emptyList())
+internal data class XtreamUser(val auth: String = "0", val status: String = "", @SerialName("max_connections") val connections: String = "", @SerialName("allowed_output_formats") val formats: List<String> = emptyList())
 
 @Serializable
 internal data class XtreamCategory(@SerialName("category_id") val id: String = "", @SerialName("category_name") val name: String = "")
@@ -84,7 +88,7 @@ class SportsRepository(private val secure: SecureStore, client: OkHttpClient, pr
             }
             _state.value = ListState(configured = true, list = saved ?: SportsList())
         }
-        val old = System.currentTimeMillis() - _state.value.list.updatedAt > DAY
+        val old = _state.value.list.let { System.currentTimeMillis() - it.updatedAt > DAY || it.connections < 0 }
         if (!force && !old) return@withLock
         _state.update { it.copy(configured = true, loading = true, error = null) }
         try {
@@ -184,7 +188,7 @@ class SportsRepository(private val secure: SecureStore, client: OkHttpClient, pr
                 Network.json.decodeToSequence(body.byteStream(), XtreamStream.serializer()).filter { it.id.isNotEmpty() }.map { s ->
                     RawChannel(s.name, a.live(s.id, extension), groups[s.category].orEmpty(), s.icon?.takeIf { it.startsWith("http") })
                 },
-            )
+            ).copy(connections = user.connections.toIntOrNull() ?: 0)
         }
     }
 
@@ -198,7 +202,7 @@ class SportsRepository(private val secure: SecureStore, client: OkHttpClient, pr
             if (out.size >= MAX) continue
             SportsFilter.pick(raw)?.let { if (seen.add(it.url)) out += it }
         }
-        return SportsList(out, total, System.currentTimeMillis())
+        return SportsList(out, total, System.currentTimeMillis(), connections = 0)
     }
 
     private companion object {
@@ -217,6 +221,13 @@ data class XtreamAccount(val base: HttpUrl, val user: String, val pass: String) 
 }
 
 object Xtream {
+    private val stream = Regex("""^(https?://[^/]+)/(?:live/)?([^/]+)/([^/]+)/(\d+)(\.ts|\.m3u8)?$""")
+
+    /** Estos servidores dan cada canal en dos formatos, seguido (.ts) y por trozos (.m3u8); null si no parece de uno. */
+    fun otherFormat(url: String): String? = stream.matchEntire(url)?.destructured?.let { (host, user, pass, id, ext) ->
+        "$host/live/$user/$pass/$id" + if (ext == ".m3u8") ".ts" else ".m3u8"
+    }
+
     /** La cuenta que hay en los datos, o null si es una lista M3U corriente. */
     fun account(c: ListConfig): XtreamAccount? {
         if (c.server.isNotBlank()) {

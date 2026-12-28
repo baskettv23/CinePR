@@ -148,7 +148,7 @@ fun SportsListScreen(back: () -> Unit) {
             Panel {
                 Toggle(
                     tr("Ver el partido en pequeño", "Small live preview"),
-                    tr("El destacado se ve sin sonido antes de abrirlo. Apágalo si tu cuenta solo permite una conexión y la usas en otro equipo.", "The featured game plays muted before you open it. Turn it off if your account allows one connection and you use it elsewhere."),
+                    tr("El destacado se ve sin sonido antes de abrirlo. Apágalo si los canales tardan en abrir. Si tu cuenta solo permite una conexión, no se usa.", "The featured game plays muted before you open it. Turn it off if channels are slow to open. It isn't used when your account allows a single connection."),
                     settings.sportsPreview,
                 ) { on -> scope.launch { container.settings.update { it.copy(sportsPreview = on) } } }
             }

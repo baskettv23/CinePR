@@ -176,6 +176,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
         val month = now.get(Calendar.MONTH) + 1
         if (!YearInReview.inSeason(month)) null else YearInReview.of(YearInReview.yearToShow(now.get(Calendar.YEAR), month), library.log)
     }?.let { r -> Stop(Routes.YEAR, tr("Tu ${r.year}", "Your ${r.year}"), tr("Tu año en cine", "Your year in movies"), r.top.firstOrNull()?.title?.backdrop ?: movies.getOrNull(6)) }
+    val wide = isWide()
     val all = listOfNotNull(
         next,
         Stop(Routes.MOVIES, tr("Películas", "Movies"), if (hasKey) tr("Tendencias, estrenos y géneros", "Trending, new and genres") else noKey, movies.getOrNull(0)),
@@ -183,7 +184,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
         Stop(
             Routes.SPORTS, tr("Deportes", "Sports"),
             if (channels.configured) tr("Marcadores y tus canales", "Scores and your channels") else tr("Marcadores en vivo", "Live scores"),
-            "android.resource://${BuildConfig.APPLICATION_ID}/${R.drawable.deportes}",
+            "android.resource://${BuildConfig.APPLICATION_ID}/${if (wide) R.drawable.deportes_wide else R.drawable.deportes_tall}",
         ),
         Stop(Routes.SAGAS, "Sagas", tr("Completas y en orden", "Complete and in order"), movies.getOrNull(2)),
         Stop(Routes.ROULETTE, tr("¿Qué veo?", "Surprise me"), tr("Gira y elige por ti", "Spin and let it choose"), movies.getOrNull(5)),
@@ -227,7 +228,6 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     )
     val stops = if (kids) all.filter { Routes.allowedForKids(it.route) } else all
 
-    val wide = isWide()
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -382,12 +382,13 @@ private fun Ticket(
     ) {
         Box(Modifier.fillMaxWidth().weight(CUT).clipToBounds()) {
             if (stop.art != null) {
-                // La foto se tiñe con el color del boleto, como una impresión a una tinta.
+                // La foto se tiñe con el color del boleto, como una impresión a una tinta. Un póster propio va a todo color.
+                val poster = stop.art.startsWith("android.resource")
                 AsyncImage(
-                    model = if (stop.art.startsWith("android.resource")) stop.art else backdrop(stop.art),
+                    model = if (poster) stop.art else backdrop(stop.art),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    colorFilter = ColorFilter.tint(color, BlendMode.Multiply),
+                    colorFilter = if (poster) null else ColorFilter.tint(color, BlendMode.Multiply),
                     modifier = Modifier.fillMaxSize().graphicsLayer {
                         // Paralaje: la foto se mueve menos que el boleto.
                         scaleX = 1.3f
@@ -395,7 +396,7 @@ private fun Ticket(
                         translationX = offset() * size.width * 0.13f
                     },
                 )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to color)))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (poster) 0.74f else 0.35f) to Color.Transparent, 1f to color)))
             } else {
                 Canvas(Modifier.fillMaxSize()) { drawProjector(beam.value, offset()) }
             }

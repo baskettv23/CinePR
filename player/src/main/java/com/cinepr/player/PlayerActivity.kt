@@ -43,6 +43,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -101,6 +102,11 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var pauseCard: PauseCard
     private var lastInputAt = 0L
     private var pausedAt = 0L
+    private val tuner = LiveTuner()
+    private lateinit var loads: LiveLoadControl
+
+    /** El directo actual ya llegó a verse: si vuelve a cargar, es un corte. */
+    private var liveSeen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -132,6 +138,7 @@ class PlayerActivity : ComponentActivity() {
                     lastPosition = player.currentPosition
                     if (++seconds % 10 == 0) saveProgress()
                 }
+                watchLive()
                 watchForNext()
                 watchSleep()
                 watchPause()
@@ -142,11 +149,16 @@ class PlayerActivity : ComponentActivity() {
     private fun buildPlayer() {
         http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(30_000)
         renderers = ShiftedRenderersFactory(this).apply { setEnableDecoderFallback(true) }
+        loads = LiveLoadControl(tuner, SystemClock::elapsedRealtime)
         player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(
+                // Más lejos del instante actual hay más vídeo ya publicado que guardar. Se ve unos segundos después.
+                DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)).setLiveTargetOffsetMs(20_000).setLiveMinSpeed(1f).setLiveMaxSpeed(1f),
+            )
+            .setLoadControl(loads)
+            // Sin esto, algunas teles bajan la potencia del wifi mientras se ve algo.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
@@ -160,15 +172,20 @@ class PlayerActivity : ComponentActivity() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
                     retries = 0
+                    liveSeen = item.live
+                    tuner.playing()
                     message.visibility = View.GONE
                     pauseCard.hide()
                 }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && item.live) {
+                if (playbackState == Player.STATE_BUFFERING && liveSeen && player.playWhenReady) {
+                    liveSeen = false
+                    if (tuner.stalled(SystemClock.elapsedRealtime()) == LiveTuner.Step.SWITCH) switchLive()
+                } else if (playbackState == Player.STATE_ENDED && item.live) {
                     // Un directo no se acaba: el servidor cortó.
-                    if (retries < 3) reconnect() else switchLink(tr("El canal dejó de emitir", "The channel stopped"))
+                    dropped(tr("El canal dejó de emitir", "The channel stopped"))
                 } else if (playbackState == Player.STATE_ENDED) {
                     saveProgress()
                     if (session?.nextLabel != null && !nextCancelled && !sleepAfterEpisode) playNext() else finish()
@@ -193,6 +210,11 @@ class PlayerActivity : ComponentActivity() {
         renderers.offsetMs = 0
         nextCard.visibility = View.GONE
         titleView.text = next.label
+        loads.live = next.live
+        liveSeen = false
+        if (next.live) tuner.changed()
+        // En un directo, esperar medio minuto a un servidor mudo es peor que volver a llamar.
+        http.setConnectTimeoutMs(if (next.live) 10_000 else 15_000).setReadTimeoutMs(if (next.live) 12_000 else 30_000)
         http.setUserAgent(next.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value ?: "CinePR")
             .setDefaultRequestProperties(next.headers)
         val path = next.url.substringBefore('?').lowercase(Locale.ROOT)
@@ -413,19 +435,65 @@ class PlayerActivity : ComponentActivity() {
         if (retry) message.requestFocus()
     }
 
+    /** Vuelve a llamar al mismo canal. La primera vez casi al momento; después, dejando respirar al servidor. */
     private fun reconnect() {
         retries++
+        liveSeen = false
+        tuner.playing()
+        val same = item
         view.postDelayed({
-            if (!isDestroyed) {
+            if (!isDestroyed && item === same) {
+                player.stop()
                 player.seekToDefaultPosition()
                 player.prepare()
             }
-        }, 1_500L * retries)
+        }, if (retries == 1) 300L else 1_500L * (retries - 1))
+    }
+
+    /** El canal se cayó: se reconecta, y si le pasa a menudo se prueba por otro lado. */
+    private fun dropped(reason: String) {
+        val often = liveSeen && tuner.stalled(SystemClock.elapsedRealtime()) == LiveTuner.Step.SWITCH
+        when {
+            often -> switchLive()
+            retries < 3 -> reconnect()
+            else -> switchLink(reason)
+        }
+    }
+
+    /** Se ve, pero a tirones: se prueba otro formato u otro canal igual. Si no hay, se sigue con este y más reserva. */
+    private fun switchLive() {
+        if (switching?.isActive == true) return
+        val before = item
+        switching = lifecycleScope.launch {
+            val other = session?.alternative()
+            if (other == null) {
+                tuner.changed()
+                reconnect()
+            } else {
+                val text = if (other.label == before.label) tr("Se cortaba mucho. Probando otra señal del canal", "It kept cutting out. Trying another feed")
+                else tr("Se cortaba mucho. Cambiando a ${other.label}", "It kept cutting out. Switching to ${other.label}")
+                Toast.makeText(this@PlayerActivity, text, Toast.LENGTH_LONG).show()
+                play(other, null)
+            }
+        }
+    }
+
+    private fun watchLive() {
+        if (!item.live || !player.playWhenReady || player.playbackState != Player.STATE_BUFFERING || switching?.isActive == true) return
+        if (tuner.loading(SystemClock.elapsedRealtime(), player.totalBufferedDuration) != LiveTuner.Step.RECONNECT) return
+        if (retries < 2) reconnect() else switchLink(tr("El canal no responde", "The channel isn't responding"))
     }
 
     private fun onError(error: PlaybackException) {
         // Tras una pausa larga, el directo ya no guarda ese momento: se sigue desde ahora.
         if (item.live && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && retries < 3) return reconnect()
+        if (item.live && retries < 3) {
+            // «No existe» no va a cambiar. Otro rechazo, sí: la cuenta puede tener aún ocupada su única conexión.
+            val status = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+            if (error.errorCode in 2000..2999 && status != 404 && status != 410) return dropped(tr("Se perdió la conexión", "The connection was lost"))
+            // Un trozo dañado en un canal que ya se veía.
+            if (liveSeen && error.errorCode in 3000..3999) return dropped(tr("La señal del canal llega dañada", "The channel's signal is damaged"))
+        }
         // Los códigos 2000-2999 son de red: se reintenta tres veces antes de avisar.
         if (error.errorCode in 2000..2999 && error.errorCode != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && retries < 3) {
             retries++

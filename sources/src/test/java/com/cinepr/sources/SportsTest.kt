@@ -21,6 +21,14 @@ class SportsTest {
     private fun pick(name: String, group: String = "", url: String = "http://x/1.ts") = SportsFilter.pick(RawChannel(name, url, group, null))
 
     @Test
+    fun cadaCanalTieneSuOtroFormato() {
+        assertEquals("http://srv.tv:80/live/yo/c/12.ts", Xtream.otherFormat("http://srv.tv:80/live/yo/c/12.m3u8"))
+        assertEquals("http://srv.tv/live/yo/c/12.m3u8", Xtream.otherFormat("http://srv.tv/live/yo/c/12.ts"))
+        assertEquals("http://srv.tv/live/yo/c/12.m3u8", Xtream.otherFormat("http://srv.tv/yo/c/12"))
+        assertNull(Xtream.otherFormat("https://srv.tv/canales/espn/index.m3u8"))
+    }
+
+    @Test
     fun soloQuedanLosDeportes() {
         assertEquals(Sport.GENERAL, pick("US: ESPN 2 HD", "PUERTO RICO")?.sport)
         assertEquals(Sport.BASKETBALL, pick("NBA TV ᴴᴰ", "USA")?.sport)

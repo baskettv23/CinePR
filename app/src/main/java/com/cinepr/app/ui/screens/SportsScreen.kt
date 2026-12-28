@@ -230,7 +230,7 @@ fun SportsScreen(go: (String) -> Unit, back: () -> Unit) {
                         ProgressLine(null)
                     }
                     mine.error?.let { e -> Text(tr("Tu lista no se pudo actualizar: ", "Your list couldn't be updated: ") + e, style = Type.small, color = p.text) }
-                    if (hero != null) Hero(hero, picks[hero.id].orEmpty(), preview.takeIf { settings.sportsPreview }, Modifier, onWatch = ::watch) { open = hero }
+                    if (hero != null) Hero(hero, picks[hero.id].orEmpty(), preview.takeIf { settings.sportsPreview && mine.list.connections != 1 }, Modifier, onWatch = ::watch) { open = hero }
                     if (games == null && state.error == null) Loading()
                 }
             }

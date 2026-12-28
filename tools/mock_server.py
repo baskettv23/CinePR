@@ -156,6 +156,9 @@ LIVE = [("USA | Deportes", "US: ESPN 2 HD"), ("USA | Deportes", "US: ESPN 2 SD")
         ("USA", "HBO"), ("USA", "CNN"), ("USA", "TNT HD"), ("Infantil", "Dibujos 24/7"), ("Fútbol", "Gol TV"), ("PPV", "UFC PPV 1"), ("Noticias", "Noticentro")]
 
 
+HITS = []
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
@@ -174,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
                    "get_live_categories": [{"category_id": str(n), "category_name": g, "parent_id": 0} for n, g in enumerate(groups)],
                    "get_live_streams": [{"num": n, "name": c, "stream_id": n + 1, "stream_icon": None, "category_id": str(groups.index(g))} for n, (g, c) in enumerate(LIVE)]}[action]
             return self.reply(json.dumps(out).encode(), "application/json")
+        if u.path == "/pedidos":
+            return self.reply(json.dumps(HITS).encode(), "application/json")
         if u.path == "/directorio.json":
             def entry(path, name, **m):
                 return {"transportUrl": f"http://10.0.2.2:{PORT}{path}/manifest.json", "transportName": "http",
@@ -198,6 +203,13 @@ class Handler(BaseHTTPRequestHandler):
             # Todos los canales dan el mismo vídeo; el de «ESPN 2 SD» de la cuenta está caído, para ver el salto al siguiente.
             name = u.path.rsplit("/", 1)[1]
             print("canal", name, flush=True)
+            HITS.append(name)
+            if name.endswith(".ts"):
+                return self.stream() if name != "2.ts" else self.send_error(404)
+            if name == "10.m3u8":
+                # Un canal que da un solo trozo y se queda mudo: la app tiene que pasar al otro formato.
+                first = f"http://10.0.2.2:{PORT}/video/v0.ts"
+                return self.reply(f"#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:4.0,\n{first}\n".encode(), "application/vnd.apple.mpegurl")
             if u.path != "/live/prueba/buena/2.m3u8":
                 return self.reply(re.sub(r"(?m)^(v\d+\.ts)$", rf"http://10.0.2.2:{PORT}/video/\1", open(f"{VIDEO}/v.m3u8").read()).encode(), "application/vnd.apple.mpegurl")
         if u.path.startswith("/img/"):
@@ -227,6 +239,20 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.exists(f):
                 return self.reply(open(f, "rb").read(), "application/vnd.apple.mpegurl" if f.endswith("m3u8") else "video/mp2t")
         self.send_error(404)
+
+    def stream(self):
+        # Como un servidor de canales: un poco de golpe y el resto a la velocidad a la que se ve.
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp2t")
+        self.end_headers()
+        parts = sorted((f for f in os.listdir(VIDEO) if re.fullmatch(r"v\d+\.ts", f)), key=lambda f: int(f[1:-3]))
+        try:
+            for n, f in enumerate(parts):
+                self.wfile.write(open(f"{VIDEO}/{f}", "rb").read())
+                if n > 1:
+                    time.sleep(4)
+        except OSError:
+            pass
 
     def reply(self, body, kind):
         self.send_response(200)

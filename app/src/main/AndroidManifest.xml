@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Mantener el wifi a pleno rendimiento mientras se reproduce. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Avisos de estrenos; se pide solo al activarlos -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
