@@ -205,6 +205,16 @@ class SourcesTest {
     }
 
     @Test
+    fun losBuscadoresConocidosVanSinClaves() {
+        val all = KnownSources.list(true) + KnownSources.list(false)
+        all.forEach { assertTrue(it.source.url, it.source.url.startsWith("https://") && it.source.url.endsWith("/manifest.json") && "debrid=" !in it.source.url && "torbox=" !in it.source.url) }
+        val comet = KnownSources.list(true).first { it.source.name == "Comet" }.source.url.split("/")[3]
+        val config = String(java.util.Base64.getDecoder().decode(comet))
+        assertTrue(config, "\"debridServices\":[]" in config && "\"preferred\":[\"la\",\"es\"]" in config)
+        assertTrue(KnownSources.list(true).first().setupUrl.endsWith("qualityfilter=scr,cam/configure"))
+    }
+
+    @Test
     fun elDirectorioSoloTraeLoQueSirve() {
         fun e(name: String, body: String, url: String = "https://$name.x/manifest.json") =
             """{"transportUrl":"$url","transportName":"http","manifest":{"id":"$name","version":"1","name":"$name",$body}}"""

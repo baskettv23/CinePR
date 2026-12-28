@@ -84,6 +84,15 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 - **Actualizar**: renueva catálogos y fichas, vuelve a leer los manifiestos de tus fuentes y busca una versión nueva. La APK se verifica con SHA-256 y Android siempre pide confirmación.
 - **Ajustes**: cinco temas, debrid, fuentes, idioma, calidad preferida, tamaño máximo, claves y caché.
 
+### Explorar fuentes
+
+En **Fuentes**, el botón «Explorar fuentes» abre dos grupos:
+
+- **Buscadores conocidos** (Torrentio, Comet, TorrentsDB, MediaFusion y AIOStreams). Solo se guardan sus direcciones públicas, sin claves; ninguno viene activado. Buscan en webs públicas de torrents y son servicios de terceros que pueden cambiar o cerrar.
+- **Directorio de la comunidad de Stremio** (`https://api.strem.io/addonscollection.json`): listas, subtítulos y enlaces. Se descartan los marcados para adultos y los que no sirven a películas o series.
+
+«Añadir» la activa al momento. «Configurar» abre la página de la fuente en el navegador; al pulsar *Install* allí, el enlace `stremio://` vuelve a CinePR, que pregunta antes de añadirla. Si tienes Stremio instalado, Android te deja elegir con cuál abrirlo. En una tele sin navegador, configúrala en el móvil y usa Ajustes > Pasar a la TV.
+
 ### Tipos de fuente
 
 | Tipo | Qué se pega | Qué hace CinePR |
@@ -177,6 +186,7 @@ Esto no es asesoría legal. Las condiciones cambian: lee las vigentes antes de d
 - **OpenSubtitles**. Los subtítulos vienen de su addon público para Stremio y de los addons que añadas. Es un servicio de terceros sin garantía; revisa sus condiciones en su web antes de distribuir la app.
 - **BetterPosters** (btttr.cc). Servicio de terceros que genera los pósters con género y nota. Recibe el ID de IMDb de lo que aparece en pantalla y tu IP. Se apaga en Ajustes, «Aspecto». Si lo mantienes al distribuir, pide permiso a su autor.
 - **Contenido**. Descargar o ver obras protegidas sin permiso es ilegal en muchos países, y usar un servicio debrid no lo cambia. Quien añade una fuente responde de lo que reproduce. Quien distribuye la app con fuentes ya puestas, o la anuncia para ver contenido sin licencia, asume su propia responsabilidad.
+- **Buscadores de «Explorar fuentes»**. Torrentio, Comet, TorrentsDB, MediaFusion y AIOStreams dan sobre todo enlaces a torrents públicos, y mucho de ese contenido no tiene licencia. Antes de distribuir la app, valora quitarlos (`KnownSources.kt`): enseñarlos dentro de la app aumenta tu responsabilidad.
 - **Tiendas**. Google Play revisa con severidad los clientes de torrents y las apps que se actualizan fuera de la tienda.
 - **Fuentes tipográficas**. Bungee y Barlow usan la SIL Open Font License; sus textos están en `docs/fuentes`.
 

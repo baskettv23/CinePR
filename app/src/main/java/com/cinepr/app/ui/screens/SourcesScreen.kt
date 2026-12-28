@@ -73,8 +73,8 @@ fun SourcesList(go: (String) -> Unit, modifier: Modifier = Modifier) {
     ) {
         item {
             Panel {
-                CineButton(tr("Explorar fuentes ya hechas", "Browse ready-made sources"), Modifier.fillMaxWidth(), Icons.Filled.Search) { go(Routes.DIRECTORY) }
-                Text(tr("Listas y subtítulos publicados por la comunidad. Se añaden con un toque.", "Lists and subtitles published by the community. Add them with one tap."), style = Type.small, color = p.muted)
+                CineButton(tr("Explorar fuentes", "Browse sources"), Modifier.fillMaxWidth(), Icons.Filled.Search) { go(Routes.DIRECTORY) }
+                Text(tr("Torrentio, Comet, listas, subtítulos y más, para añadir sin escribir su dirección.", "Torrentio, Comet, lists, subtitles and more, without typing their address."), style = Type.small, color = p.muted)
             }
         }
         item { AddSource() }

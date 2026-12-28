@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,7 @@ import com.cinepr.app.ui.Type
 import com.cinepr.core.Outcome
 import com.cinepr.core.tr
 import com.cinepr.sources.DirectoryEntry
+import com.cinepr.sources.KnownSources
 import com.cinepr.sources.SourceConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -124,40 +126,63 @@ fun DirectoryScreen(back: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var offer by rememberSaveable { mutableStateOf<Offer?>(null) }
     val entries = state.entries
-    val shown = remember(entries, query, offer) {
-        val q = query.trim().plain()
-        entries.orEmpty().filter { e -> (offer == null || offer!!.has(e.source)) && (q.isEmpty() || q in e.source.name.plain() || q in e.source.description.plain()) }
-    }
+    val q = query.trim().plain()
+    fun found(e: DirectoryEntry) = q.isEmpty() || q in e.source.name.plain() || q in e.source.description.plain()
+    val spanish = remember { tr("es", "en") == "es" }
+    val known = remember(spanish, q) { KnownSources.list(spanish).filter(::found) }
+    val shown = remember(entries, q, offer) { entries.orEmpty().filter { e -> (offer == null || offer!!.has(e.source)) && found(e) } }
+    val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+
+    @Composable
+    fun Card(e: DirectoryEntry, added: Boolean) =
+        EntryCard(e, added, busy = e.source.url in state.adding, error = state.failed[e.source.url]) { vm.add(e.source.url) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(tr("Explorar fuentes", "Browse sources"), back)
-        when {
-            state.error != null -> Notice(tr("No se pudo abrir el directorio", "Couldn't open the directory"), state.error.orEmpty(), action = tr("Reintentar", "Retry"), onAction = vm::load)
-            entries == null -> Loading()
-            else -> LazyVerticalGrid(
-                GridCells.Adaptive(320.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "filtros", span = { GridItemSpan(maxLineSpan) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CineField(query, { query = it }, tr("Buscar, por ejemplo: español", "Search, e.g. subtitles"), action = ImeAction.Search)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item { Choice("${tr("Todas", "All")}  ${entries.size}", offer == null) { offer = null } }
-                            items(Offer.entries) { o -> Choice("${o.label}  ${entries.count { o.has(it.source) }}", offer == o) { offer = o } }
-                        }
-                        Text(
-                            tr("Las publica la comunidad de Stremio; CinePR no las revisa. Las de Enlaces a veces solo llevan a páginas web, que aquí no se abren.", "Published by the Stremio community; CinePR doesn't review them. Links ones sometimes only point to web pages, which aren't opened here."),
-                            style = Type.small, color = p.muted,
-                        )
+        LazyVerticalGrid(
+            GridCells.Adaptive(320.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "buscar", span = whole) { CineField(query, { query = it }, tr("Buscar, por ejemplo: español", "Search, e.g. subtitles"), action = ImeAction.Search) }
+            if (known.isNotEmpty()) {
+                item(key = "conocidas", span = whole) {
+                    Heading(
+                        tr("Para encontrar películas y series", "To find movies and series"),
+                        tr("Buscan en webs públicas de torrents. Úsalas solo para lo que tengas derecho a ver. No son de CinePR y a veces se caen.", "They search public torrent sites. Only use them for content you have the right to watch. They aren't part of CinePR and sometimes go down."),
+                    )
+                }
+                // Con otra configuración sigue siendo el mismo buscador: basta con que coincida el dominio.
+                items(known, key = { it.source.url }) { e -> Card(e, added = mine.any { it.host == e.source.host }) }
+            }
+            item(key = "comunidad", span = whole) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Heading(
+                        tr("Listas, subtítulos y más", "Lists, subtitles and more"),
+                        tr("Las publica la comunidad de Stremio; CinePR no las revisa. Las de Enlaces a veces solo llevan a páginas web, que aquí no se abren.", "Published by the Stremio community; CinePR doesn't review them. Links ones sometimes only point to web pages, which aren't opened here."),
+                    )
+                    if (entries != null) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item { Choice("${tr("Todas", "All")}  ${entries.size}", offer == null) { offer = null } }
+                        items(Offer.entries) { o -> Choice("${o.label}  ${entries.count { o.has(it.source) }}", offer == o) { offer = o } }
                     }
                 }
-                if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Notice(tr("Sin resultados", "No results"), tr("Prueba con otra palabra.", "Try another word.")) }
-                items(shown, key = { it.source.url }) { e ->
-                    EntryCard(e, added = mine.any { it.url == e.source.url }, busy = e.source.url in state.adding, error = state.failed[e.source.url]) { vm.add(e.source.url) }
-                }
+            }
+            when {
+                state.error != null -> item(span = whole) { Notice(tr("No se pudo abrir el directorio", "Couldn't open the directory"), state.error.orEmpty(), action = tr("Reintentar", "Retry"), onAction = vm::load) }
+                entries == null -> item(span = whole) { Loading() }
+                shown.isEmpty() -> item(span = whole) { Notice(tr("Sin resultados", "No results"), tr("Prueba con otra palabra.", "Try another word.")) }
+                else -> items(shown, key = { it.source.url }) { e -> Card(e, added = mine.any { it.url == e.source.url }) }
             }
         }
+    }
+}
+
+@Composable
+private fun Heading(title: String, about: String) {
+    val p = LocalPalette.current
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = Type.section, color = p.text)
+        Text(about, style = Type.small, color = p.muted)
     }
 }
 
