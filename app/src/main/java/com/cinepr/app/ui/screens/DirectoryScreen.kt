@@ -214,7 +214,10 @@ private fun EntryCard(e: DirectoryEntry, added: Boolean, busy: Boolean, error: S
             if (!e.needsSetup) {
                 CineButton(
                     when { added -> tr("Añadida", "Added"); busy -> tr("Añadiendo", "Adding"); else -> tr("Añadir", "Add") },
-                    icon = if (added || busy) null else Icons.Filled.Add, enabled = !added && !busy, onClick = onAdd,
+                    icon = if (added || busy) null else Icons.Filled.Add,
+                    // No se desactiva: con el mando se perdería la selección justo al pulsarlo.
+                    style = if (added || busy) ButtonStyle.QUIET else ButtonStyle.ACCENT,
+                    onClick = { if (!added && !busy) onAdd() },
                 )
             }
             if (e.configurable) CineButton(tr("Configurar", "Set up"), style = if (e.needsSetup) ButtonStyle.PAPER else ButtonStyle.QUIET, onClick = ::setup)

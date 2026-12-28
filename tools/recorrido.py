@@ -404,6 +404,74 @@ while not any(t == "Exit" for t, _, _ in nodes()):
 tap("Exit")
 assert PKG not in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity")[1][:200], "El botón de salir no cierra la app"
 
+# Con la app recién instalada: vuelve al español y sin fuentes.
+adb("shell", "pm", "clear", PKG)
+# Los servicios de verdad solo se tocan a mano: pueden estar caídos.
+FULL_NET = False
+# Explorar fuentes: buscadores conocidos y directorio de la comunidad.
+def scroll_to(text, n=12):
+    for _ in range(n):
+        hit = [c for t, c, _ in nodes() if text in t and 300 < c[1] < 2050]
+        if hit: return hit[0]
+        adb("shell", "input", "swipe", "500", "1700", "500", "1000", "500"); time.sleep(1.5)
+    shot("fallo"); sys.exit(f"No se llega a «{text}»")
+
+
+def press_near(name, button):
+    x, y = scroll_to(name); y0 = y
+    hits = sorted(c[1] for t, c, _ in nodes() if t == button and c[1] > y0)
+    if not hits:
+        adb("shell", "input", "swipe", "500", "1500", "500", "1100", "500"); time.sleep(1.5); y0 = scroll_to(name)[1]
+        hits = sorted(c[1] for t, c, _ in nodes() if t == button and c[1] > y0)
+    bx = next(c[0] for t, c, _ in nodes() if t == button and c[1] == hits[0])
+    adb("shell", "input", "tap", str(bx), str(hits[0])); time.sleep(3)
+
+
+def open_sources():
+    adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
+    for _ in range(14):
+        if any(t == "FUENTES" and abs(c[0] - WIDE // 2) < 260 for t, c, _ in nodes()): break
+        key("KEYCODE_DPAD_LEFT"); time.sleep(1)
+    key("KEYCODE_DPAD_CENTER"); find("Explorar fuentes"); time.sleep(1)
+
+
+WIDE = 1080
+open_sources(); shot("80-fuentes"); tap("Explorar fuentes"); find("Para encontrar"); time.sleep(3); shot("81-explorar")
+assert any(t == "Torrentio" for t, _, _ in nodes()), "Falta Torrentio"
+if FULL_NET:
+    press_near("Torrentio", "Añadir"); time.sleep(12); shot("82-torrentio-real"); print("real", [t for t, _, _ in nodes() if t][:22], flush=True)
+    press_near("Comet", "Añadir"); time.sleep(12); shot("82-comet-real"); print("real", [t for t, _, _ in nodes() if t][:22], flush=True)
+scroll_to("Todas"); shot("83-comunidad")
+press_near("Addon de prueba", "Añadir"); find("Añadida"); shot("84-anadida")
+press_near("Listas caídas", "Añadir"); time.sleep(3); shot("85-caida")
+scroll_to("Pide configurar"); shot("86-pide")
+for _ in range(8): adb("shell", "input", "swipe", "500", "900", "500", "1900", "250")
+time.sleep(1.5); adb("shell", "input", "tap", *map(str, next(c for _, c, e in nodes() if e))); time.sleep(1); adb("shell", "input", "text", "subtitulos"); time.sleep(2); shot("87-buscar")
+found = [t for t, _, _ in nodes()]; assert "Subtítulos en español" in found and "Torrentio" not in found, found
+key("KEYCODE_BACK"); back(); find("Explorar fuentes"); back()
+adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "stremio://torrentsdb.com/manifest.json", "-p", PKG); find("¿Añadir esta fuente?"); shot("88-enlace")
+if FULL_NET:
+    tap("Añadir"); time.sleep(10); shot("89-enlace-real"); print("real", [t for t, _, _ in nodes() if t][:12], flush=True)
+back()
+adb("shell", "pm", "clear", PKG)
+# Tele
+adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); WIDE = 1920
+open_sources(); shot("90-tv-fuentes")
+for _ in range(4):
+    if focused().startswith("Explorar"): break
+    key("KEYCODE_DPAD_DOWN")
+key("KEYCODE_DPAD_CENTER"); find("Para encontrar"); time.sleep(3); shot("91-tv-explorar")
+for _ in range(6):
+    if focused().startswith("Añad"): break
+    key("KEYCODE_DPAD_DOWN")
+key("KEYCODE_DPAD_CENTER"); time.sleep(10); print("foco tras añadir", focused(), flush=True); shot("91-tv-anadir"); assert focused().startswith("Añad"), "Se pierde la selección al añadir"
+seen = []
+for n in range(12):
+    key("KEYCODE_DPAD_DOWN"); time.sleep(0.6); seen.append(focused()); print("foco explorar", seen[-1], flush=True)
+    if n in (2, 5): shot(f"92-tv-foco-{n}")
+shot("93-tv-abajo"); assert len(set(seen)) > 6, f"El foco no baja: {seen}"
+back(); find("Explorar fuentes"); print("foco al volver", focused(), flush=True)
+
 log = adb("logcat", "-d")
 open(f"{OUT}/logcat.txt", "w").write(log[-400000:])
 # Solo cuentan los cierres de la app: a veces el que falla es uiautomator.
