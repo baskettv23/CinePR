@@ -443,6 +443,7 @@ if FULL_NET:
     press_near("Comet", "Añadir"); time.sleep(12); shot("82-comet-real"); print("real", [t for t, _, _ in nodes() if t][:22], flush=True)
 scroll_to("Todas"); shot("83-comunidad")
 press_near("Addon de prueba", "Añadir"); find("Añadida"); shot("84-anadida")
+scroll_to("Cine latino"); names = [t for t, _, _ in nodes()]; assert "Vídeos NSFW" not in names and names.count("Addon de prueba") <= 1, names
 press_near("Listas caídas", "Añadir"); time.sleep(3); shot("85-caida")
 scroll_to("Pide configurar"); shot("86-pide")
 for _ in range(8): adb("shell", "input", "swipe", "500", "900", "500", "1900", "250")

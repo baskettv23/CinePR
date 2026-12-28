@@ -8,6 +8,7 @@ import com.cinepr.core.friendlyMessage
 import com.cinepr.core.outcome
 import com.cinepr.core.tr
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -29,7 +31,7 @@ import java.util.concurrent.TimeUnit
 data class SourceCheck(val source: SourceConfig, val error: String?)
 
 /** Alta, baja, orden y consulta de las fuentes del usuario. CinePR no trae ninguna instalada. */
-class SourceRepository(private val secure: SecureStore, client: OkHttpClient, private val directoryUrl: String) {
+class SourceRepository(private val secure: SecureStore, client: OkHttpClient, private val directoryUrls: List<String>) {
     private val http = client.newBuilder().callTimeout(45, TimeUnit.SECONDS).build()
     private val state = MutableStateFlow(load())
     val sources: StateFlow<List<SourceConfig>> = state.asStateFlow()
@@ -43,8 +45,15 @@ class SourceRepository(private val secure: SecureStore, client: OkHttpClient, pr
         config
     }
 
-    /** Addons que otras personas publicaron en el directorio de la comunidad de Stremio. */
-    suspend fun directory(): Outcome<List<DirectoryEntry>> = outcome { SourceDirectory.parse(Network.getText(http, directoryUrl)) }
+    /** Addons publicados en los directorios de la comunidad de Stremio. Basta con que responda uno. */
+    suspend fun directory(): Outcome<List<DirectoryEntry>> = withContext(Dispatchers.Default) { // son cientos: fuera del hilo de la pantalla
+        outcome {
+            val answers = coroutineScope { directoryUrls.map { async { outcome { SourceDirectory.parse(Network.getText(http, it)) } } }.awaitAll() }
+            val lists = answers.filterIsInstance<Outcome.Ok<List<DirectoryEntry>>>().map { it.value }
+            if (lists.isEmpty()) throw UserFacingException((answers.first() as Outcome.Err).message)
+            SourceDirectory.merge(lists)
+        }
+    }
 
     fun setEnabled(url: String, enabled: Boolean) = save(state.value.map { if (it.url == url) it.copy(enabled = enabled) else it })
 

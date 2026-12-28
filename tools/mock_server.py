@@ -179,12 +179,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(json.dumps(out).encode(), "application/json")
         if u.path == "/pedidos":
             return self.reply(json.dumps(HITS).encode(), "application/json")
-        if u.path == "/directorio.json":
+        if u.path in ("/directorio.json", "/net.json"):
             def entry(path, name, **m):
                 return {"transportUrl": f"http://10.0.2.2:{PORT}{path}/manifest.json", "transportName": "http",
                         "manifest": {"id": name, "version": "1.0.0", "name": name, "description": f"{name}: descripción inventada para la prueba.", "types": ["movie", "series"], "resources": ["catalog"], "catalogs": CATALOGS, **m}}
             out = [entry("/addon", "Addon de prueba"), entry("/caido", "Listas caídas"), entry("/subs", "Subtítulos en español", resources=["subtitles"], catalogs=[]),
                    entry("/pide", "Pide configurar", catalogs=[], behaviorHints={"configurable": True, "configurationRequired": True})]
+            if u.path == "/net.json":
+                # El otro directorio: repite uno, trae uno nuevo y uno que no debe salir.
+                out = {"addons": [entry("/addon", "Addon de prueba"), entry("/addon/latino", "Cine latino"), entry("/x", "Vídeos NSFW")]}
             return self.reply(json.dumps(out).encode(), "application/json")
         if u.path == "/pide/clave/manifest.json":
             return self.reply(json.dumps({"id": "pide", "version": "1", "name": "Ya configurada", "types": ["movie"], "resources": ["catalog"], "catalogs": CATALOGS}).encode(), "application/json")

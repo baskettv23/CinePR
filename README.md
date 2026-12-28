@@ -89,7 +89,7 @@ En Windows usa `gradlew.bat`. Desde Android Studio basta con abrir la carpeta y 
 En **Fuentes**, el botón «Explorar fuentes» abre dos grupos:
 
 - **Buscadores conocidos** (Torrentio, Comet, TorrentsDB, MediaFusion y AIOStreams). Solo se guardan sus direcciones públicas, sin claves; ninguno viene activado. Buscan en webs públicas de torrents y son servicios de terceros que pueden cambiar o cerrar.
-- **Directorio de la comunidad de Stremio** (`https://api.strem.io/addonscollection.json`): listas, subtítulos y enlaces. Se descartan los marcados para adultos y los que no sirven a películas o series.
+- **Directorios de la comunidad**: el de [stremio-addons.net](https://stremio-addons.net/), leído de la lista que publica su propio addon para Stremio (`/api/addon_catalog/all/stremio-addons.net.json`), y el de Stremio (`https://api.strem.io/addonscollection.json`). Se juntan sin repetir. Se descartan los marcados para adultos, los que lo dicen en su nombre o descripción y los que no sirven a películas o series; ese filtro puede fallar. stremio-addons.net no publica condiciones para reutilizar su lista: pregúntales antes de distribuir la app a gran escala.
 
 «Añadir» la activa al momento. «Configurar» abre la página de la fuente en el navegador; al pulsar *Install* allí, el enlace `stremio://` vuelve a CinePR, que pregunta antes de añadirla. Si tienes Stremio instalado, Android te deja elegir con cuál abrirlo. En una tele sin navegador, configúrala en el móvil y usa Ajustes > Pasar a la TV.
 

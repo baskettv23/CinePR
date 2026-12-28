@@ -74,7 +74,7 @@ class AppContainer(app: Application) {
 
     /** Los torrents se bajan con la conexión propia, sin pasar por ningún servicio. */
     fun directTorrents(s: AppSettings): Boolean = debrid.usesOwn(s.preferredDebrid, s.localTorrents)
-    val sources = SourceRepository(secure, http, BuildConfig.DIRECTORY_URL)
+    val sources = SourceRepository(secure, http, BuildConfig.DIRECTORY_URL.split(" "))
     val sports = SportsRepository(secure, http, SecureFile(app, "canales"))
     val collections = CollectionsStore(app, http)
     val scoreboard = Scoreboard(http, BuildConfig.SPORTS_URL)

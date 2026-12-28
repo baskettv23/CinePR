@@ -237,13 +237,27 @@ class SourcesTest {
         assertEquals(listOf(false, false, true), all.map { it.needsSetup })
     }
 
-    /** Con el directorio de verdad, si está a mano. */
+    @Test
+    fun juntaLosDirectoriosSinRepetir() {
+        fun e(name: String, host: String, about: String = "") =
+            """{"transportUrl":"https://$host/manifest.json","manifest":{"id":"$name","version":"1","name":"$name","description":"$about","types":["movie"],"resources":["stream"]}}"""
+        val net = SourceDirectory.parse("""{"addons":[${e("Uno", "uno.x")},${e("Torrentio", "torrentio.strem.fun")},${e("Hub", "h.x", "NSFW videos")},${e("Essex", "s.x", "Sussex films")}]}""")
+        val old = SourceDirectory.parse("[${e("uno", "viejo.x")},${e("Dos", "dos.x")}]")
+        assertEquals(listOf("Uno", "Torrentio", "Essex").sorted(), net.map { it.source.name }.sorted())
+        assertEquals(listOf("https://dos.x/manifest.json", "https://s.x/manifest.json", "https://uno.x/manifest.json"), SourceDirectory.merge(listOf(net, old)).map { it.source.url })
+    }
+
+    /** Con los directorios de verdad, si están a mano. */
     @Test
     fun leeElDirectorioPublicado() {
         val file = java.io.File("/tmp/directorio.json")
         org.junit.Assume.assumeTrue(file.exists())
-        val all = SourceDirectory.parse(file.readText())
+        val net = java.io.File("/tmp/net.json").takeIf { it.exists() }?.let { SourceDirectory.parse(it.readText()) }.orEmpty()
+        val all = SourceDirectory.merge(listOf(net, SourceDirectory.parse(file.readText())))
+        println("RED net ${net.size}")
         println("DIRECTORIO ${all.size}, listos ${all.count { !it.needsSetup }}, listas ${all.count { it.source.catalogs.isNotEmpty() }}, subtitulos ${all.count { it.source.hasSubtitles }}, enlaces ${all.count { it.source.hasStreams }}")
+        println("ESPANOL ${all.filter { Regex("español|spanish|castellano|latino|latam", RegexOption.IGNORE_CASE).containsMatchIn(it.source.name + " " + it.source.description) }.map { it.source.name }}")
+        println("CONFIGURAR ${all.filter { it.needsSetup }.map { it.source.name }}")
         println("LISTOS ${all.filter { !it.needsSetup }.map { it.source.name }}")
     }
 }

@@ -104,7 +104,10 @@ class DirectoryViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+private val spanishWords = Regex("""español|espanol|spanish|castellano|latino|latam|películas|subtítulos""", RegexOption.IGNORE_CASE)
+
 private enum class Offer(val es: String, val en: String, val has: (SourceConfig) -> Boolean) {
+    SPANISH("En español", "In Spanish", { spanishWords.containsMatchIn(it.name + " " + it.description) }),
     LISTS("Listas", "Lists", { it.catalogs.isNotEmpty() }),
     SUBTITLES("Subtítulos", "Subtitles", { it.hasSubtitles }),
     LINKS("Enlaces", "Links", { it.hasStreams });
@@ -159,7 +162,7 @@ fun DirectoryScreen(back: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Heading(
                         tr("Listas, subtítulos y más", "Lists, subtitles and more"),
-                        tr("Las publica la comunidad de Stremio; CinePR no las revisa. Las de Enlaces a veces solo llevan a páginas web, que aquí no se abren.", "Published by the Stremio community; CinePR doesn't review them. Links ones sometimes only point to web pages, which aren't opened here."),
+                        tr("Salen de stremio-addons.net y del directorio de Stremio; CinePR no las revisa. Las de Enlaces a veces solo llevan a páginas web, que aquí no se abren.", "From stremio-addons.net and Stremio's own directory; CinePR doesn't review them. Links ones sometimes only point to web pages, which aren't opened here."),
                     )
                     if (entries != null) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { Choice("${tr("Todas", "All")}  ${entries.size}", offer == null) { offer = null } }
@@ -205,7 +208,7 @@ private fun EntryCard(e: DirectoryEntry, added: Boolean, busy: Boolean, error: S
             }
             Column(Modifier.weight(1f)) {
                 Text(e.source.name, style = Type.section, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val offers = Offer.entries.filter { it.has(e.source) }.joinToString(", ") { it.label }
+                val offers = Offer.entries.filter { it != Offer.SPANISH && it.has(e.source) }.joinToString(", ") { it.label }
                 Text(offers.ifEmpty { tr("Según lo configures", "Depends on setup") }, style = Type.small, color = p.muted, maxLines = 1)
             }
         }

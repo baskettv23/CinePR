@@ -17,10 +17,21 @@ data class DirectoryEntry(
     val setupUrl: String get() = AddonProtocol.baseUrl(source.url) + "/configure"
 }
 
-/** Lee el directorio público de addons: una lista de objetos con «transportUrl» y «manifest». */
+/** Lee directorios públicos de addons: objetos con «transportUrl» y «manifest», en una lista suelta o dentro de «addons». */
 object SourceDirectory {
+    // No todos los de adultos lo declaran.
+    private val adult = Regex("""\b(nsfw|porn\w*|xxx|hentai|jav|hub18|erotic\w*|er[oó]tic\w*|sex|sexy|sexual\w*|adult content|adults? only|cat iii|onlyfans)\b|\b18\s?\+|\+18\b""", RegexOption.IGNORE_CASE)
+
+    /** Junta varios directorios. El primero manda si un addon sale en más de uno. */
+    fun merge(lists: List<List<DirectoryEntry>>): List<DirectoryEntry> {
+        val known = KnownSources.list(false).mapTo(HashSet()) { it.source.host }
+        return lists.flatten().filter { it.source.host !in known }.distinctBy { it.source.url }.distinctBy { it.source.name.trim().lowercase() }
+            .sortedWith(compareBy<DirectoryEntry> { it.needsSetup }.thenBy { it.source.name.trim().lowercase() })
+    }
+
     fun parse(text: String): List<DirectoryEntry> {
-        val root = Network.json.parseToJsonElement(text) as? JsonArray
+        val json = Network.json.parseToJsonElement(text)
+        val root = json as? JsonArray ?: (json as? JsonObject)?.get("addons") as? JsonArray
             ?: throw UserFacingException(tr("El directorio cambió de formato", "The directory changed its format"))
         return root.filterIsInstance<JsonObject>().mapNotNull(::entry).distinctBy { it.source.url }
             .sortedWith(compareBy<DirectoryEntry> { it.needsSetup }.thenBy { it.source.name.lowercase() })
@@ -32,7 +43,7 @@ object SourceDirectory {
         val hints = manifest["behaviorHints"] as? JsonObject
         if (hints?.str("adult") == "true") return null
         val source = runCatching { AddonProtocol.fromManifest(url, manifest) }.getOrNull() ?: return null
-        if (source.name.isBlank() || !watchable(manifest)) return null
+        if (source.name.isBlank() || !watchable(manifest) || adult.containsMatchIn(source.name + " " + source.description)) return null
         val setup = hints?.str("configurationRequired") == "true"
         // Sin configurar, muchos no declaran aún sus listas: a esos no se les puede exigir que ya sirvan.
         if (!setup && !source.isUseful) return null
