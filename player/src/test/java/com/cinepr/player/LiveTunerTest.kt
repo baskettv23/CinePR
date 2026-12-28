@@ -21,8 +21,8 @@ class LiveTunerTest {
     @Test
     fun muchosCortesSeguidosPidenOtroEnlace() {
         val t = LiveTuner()
-        listOf(0L, 30_000L, 60_000L).forEach { assertEquals(Step.WAIT, t.stalled(it)) }
-        assertEquals(Step.SWITCH, t.stalled(90_000))
+        listOf(0L, 30_000L).forEach { assertEquals(Step.WAIT, t.stalled(it)) }
+        assertEquals(Step.SWITCH, t.stalled(60_000))
         t.changed()
         assertEquals(Step.WAIT, t.stalled(95_000))
     }
@@ -38,8 +38,8 @@ class LiveTunerTest {
         val t = LiveTuner()
         // Entra poco a poco: se espera.
         for (s in 0..20) assertEquals(Step.WAIT, t.loading(s * 1000L, s * 400L))
-        for (s in 21..28) assertEquals(Step.WAIT, t.loading(s * 1000L, 8_000L))
-        assertEquals(Step.RECONNECT, t.loading(29_000, 8_000L))
+        for (s in 21..26) assertEquals(Step.WAIT, t.loading(s * 1000L, 8_000L))
+        assertEquals(Step.RECONNECT, t.loading(27_000, 8_000L))
         t.playing()
         assertEquals(Step.WAIT, t.loading(90_000, 0))
     }

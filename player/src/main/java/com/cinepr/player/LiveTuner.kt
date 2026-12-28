@@ -53,9 +53,9 @@ class LiveTuner {
 
     companion object {
         private val RESERVES = longArrayOf(4_000, 7_000, 11_000, 15_000)
-        const val SILENCE_MS = 9_000L
+        const val SILENCE_MS = 7_000L
         private const val WINDOW_MS = 180_000L
-        private const val MANY = 4
+        private const val MANY = 3
     }
 }
 
