@@ -20,12 +20,14 @@ data class DirectoryEntry(
 /** Lee directorios públicos de addons: objetos con «transportUrl» y «manifest», en una lista suelta o dentro de «addons». */
 object SourceDirectory {
     // No todos los de adultos lo declaran.
-    private val adult = Regex("""\b(nsfw|porn\w*|xxx|hentai|jav|hub18|erotic\w*|er[oó]tic\w*|sex|sexy|sexual\w*|adult content|adults? only|cat iii|onlyfans)\b|\b18\s?\+|\+18\b""", RegexOption.IGNORE_CASE)
+    private val adult = Regex("""\b(nsfw|\w*porn\w*|pimp\w*|xxx|hentai|jav|hub18|erotic\w*|er[oó]tic\w*|sex|sexy|sexual\w*|adult content|adults? only|cat iii|onlyfans)\b|\b18\s?\+|\+18\b""", RegexOption.IGNORE_CASE)
 
     /** Junta varios directorios. El primero manda si un addon sale en más de uno. */
     fun merge(lists: List<List<DirectoryEntry>>): List<DirectoryEntry> {
-        val known = KnownSources.list(false).mapTo(HashSet()) { it.source.host }
-        return lists.flatten().filter { it.source.host !in known }.distinctBy { it.source.url }.distinctBy { it.source.name.trim().lowercase() }
+        val known = KnownSources.list(false).map { it.source }
+        val hosts = known.mapTo(HashSet()) { it.host }
+        val names = known.mapTo(HashSet()) { it.name.lowercase() }
+        return lists.flatten().filter { it.source.host !in hosts && it.source.name.trim().lowercase() !in names }.distinctBy { it.source.url }.distinctBy { it.source.name.trim().lowercase() }
             .sortedWith(compareBy<DirectoryEntry> { it.needsSetup }.thenBy { it.source.name.trim().lowercase() })
     }
 

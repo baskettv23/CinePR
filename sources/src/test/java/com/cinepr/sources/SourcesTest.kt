@@ -241,7 +241,7 @@ class SourcesTest {
     fun juntaLosDirectoriosSinRepetir() {
         fun e(name: String, host: String, about: String = "") =
             """{"transportUrl":"https://$host/manifest.json","manifest":{"id":"$name","version":"1","name":"$name","description":"$about","types":["movie"],"resources":["stream"]}}"""
-        val net = SourceDirectory.parse("""{"addons":[${e("Uno", "uno.x")},${e("Torrentio", "torrentio.strem.fun")},${e("Hub", "h.x", "NSFW videos")},${e("Essex", "s.x", "Sussex films")}]}""")
+        val net = SourceDirectory.parse("""{"addons":[${e("Uno", "uno.x")},${e("Torrentio", "torrentio.strem.fun")},${e("Hub", "h.x", "NSFW videos")},${e("OnlyPorn", "o.x")},${e("Essex", "s.x", "Sussex films")}]}""")
         val old = SourceDirectory.parse("[${e("uno", "viejo.x")},${e("Dos", "dos.x")}]")
         assertEquals(listOf("Uno", "Torrentio", "Essex").sorted(), net.map { it.source.name }.sorted())
         assertEquals(listOf("https://dos.x/manifest.json", "https://s.x/manifest.json", "https://uno.x/manifest.json"), SourceDirectory.merge(listOf(net, old)).map { it.source.url })
