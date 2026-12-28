@@ -203,4 +203,37 @@ class SourcesTest {
         assertEquals("https://a.org/manifest.json", SourceRepository.normalizeUrl(" stremio://a.org/manifest.json "))
         assertEquals("https://a.org/repo.json", SourceRepository.normalizeUrl("cloudstreamrepo://a.org/repo.json"))
     }
+
+    @Test
+    fun elDirectorioSoloTraeLoQueSirve() {
+        fun e(name: String, body: String, url: String = "https://$name.x/manifest.json") =
+            """{"transportUrl":"$url","transportName":"http","manifest":{"id":"$name","version":"1","name":"$name",$body}}"""
+        val list = """"catalogs":[{"type":"movie","id":"a","name":"A"}]"""
+        val all = SourceDirectory.parse(
+            listOf(
+                e("listas", """"types":["movie"],"resources":["catalog"],$list,"behaviorHints":{"configurable":true}"""),
+                e("Alfa", """"types":["movie","series"],"resources":["subtitles"],"logo":"https://l/a.png""""),
+                e("porhacer", """"types":["series"],"resources":["catalog"],"catalogs":[],"behaviorHints":{"configurable":true,"configurationRequired":true}"""),
+                e("radio", """"types":["radio"],"resources":["stream"]"""),
+                e("adultos", """"types":["movie"],"resources":["catalog"],$list,"behaviorHints":{"adult":true}"""),
+                e("nada", """"types":["movie"],"resources":["meta"]"""),
+                e("viejo", """"types":["movie"],"resources":["stream"]""", "ipfs://x/manifest.json"),
+                "{}",
+            ).joinToString(",", "[", "]"),
+        )
+        assertEquals(listOf("Alfa", "listas", "porhacer"), all.map { it.source.name })
+        assertEquals("https://l/a.png", all[0].logo)
+        assertEquals("https://listas.x/configure", all[1].setupUrl)
+        assertEquals(listOf(false, false, true), all.map { it.needsSetup })
+    }
+
+    /** Con el directorio de verdad, si está a mano. */
+    @Test
+    fun leeElDirectorioPublicado() {
+        val file = java.io.File("/tmp/directorio.json")
+        org.junit.Assume.assumeTrue(file.exists())
+        val all = SourceDirectory.parse(file.readText())
+        println("DIRECTORIO ${all.size}, listos ${all.count { !it.needsSetup }}, listas ${all.count { it.source.catalogs.isNotEmpty() }}, subtitulos ${all.count { it.source.hasSubtitles }}, enlaces ${all.count { it.source.hasStreams }}")
+        println("LISTOS ${all.filter { !it.needsSetup }.map { it.source.name }}")
+    }
 }

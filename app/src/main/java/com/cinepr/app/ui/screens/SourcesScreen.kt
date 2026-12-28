@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -40,6 +41,7 @@ import com.cinepr.app.ui.LocalPalette
 import com.cinepr.app.ui.Notice
 import com.cinepr.app.ui.Panel
 import com.cinepr.app.ui.ProgressLine
+import com.cinepr.app.ui.Routes
 import com.cinepr.app.ui.ScreenHeader
 import com.cinepr.app.ui.Type
 import com.cinepr.core.Outcome
@@ -49,16 +51,16 @@ import com.cinepr.sources.SourceKind
 import kotlinx.coroutines.launch
 
 @Composable
-fun SourcesScreen(back: () -> Unit, update: @Composable () -> Unit) {
+fun SourcesScreen(go: (String) -> Unit, back: () -> Unit, update: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(tr("Fuentes", "Sources"), back, update)
-        SourcesList()
+        SourcesList(go)
     }
 }
 
 /** Gestión de fuentes. Se usa como pantalla propia y como sección de Ajustes. */
 @Composable
-fun SourcesList(modifier: Modifier = Modifier) {
+fun SourcesList(go: (String) -> Unit, modifier: Modifier = Modifier) {
     val repo = LocalContainer.current.sources
     val p = LocalPalette.current
     val sources by repo.sources.collectAsStateWithLifecycle()
@@ -69,6 +71,12 @@ fun SourcesList(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            Panel {
+                CineButton(tr("Explorar fuentes ya hechas", "Browse ready-made sources"), Modifier.fillMaxWidth(), Icons.Filled.Search) { go(Routes.DIRECTORY) }
+                Text(tr("Listas y subtítulos publicados por la comunidad. Se añaden con un toque.", "Lists and subtitles published by the community. Add them with one tap."), style = Type.small, color = p.muted)
+            }
+        }
         item { AddSource() }
         if (sources.isEmpty()) item {
             Notice(

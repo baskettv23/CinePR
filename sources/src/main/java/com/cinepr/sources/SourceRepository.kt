@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 data class SourceCheck(val source: SourceConfig, val error: String?)
 
 /** Alta, baja, orden y consulta de las fuentes del usuario. CinePR no trae ninguna instalada. */
-class SourceRepository(private val secure: SecureStore, client: OkHttpClient) {
+class SourceRepository(private val secure: SecureStore, client: OkHttpClient, private val directoryUrl: String) {
     private val http = client.newBuilder().callTimeout(45, TimeUnit.SECONDS).build()
     private val state = MutableStateFlow(load())
     val sources: StateFlow<List<SourceConfig>> = state.asStateFlow()
@@ -42,6 +42,9 @@ class SourceRepository(private val secure: SecureStore, client: OkHttpClient) {
         save(state.value + config)
         config
     }
+
+    /** Addons que otras personas publicaron en el directorio de la comunidad de Stremio. */
+    suspend fun directory(): Outcome<List<DirectoryEntry>> = outcome { SourceDirectory.parse(Network.getText(http, directoryUrl)) }
 
     fun setEnabled(url: String, enabled: Boolean) = save(state.value.map { if (it.url == url) it.copy(enabled = enabled) else it })
 

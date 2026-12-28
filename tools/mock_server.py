@@ -174,6 +174,15 @@ class Handler(BaseHTTPRequestHandler):
                    "get_live_categories": [{"category_id": str(n), "category_name": g, "parent_id": 0} for n, g in enumerate(groups)],
                    "get_live_streams": [{"num": n, "name": c, "stream_id": n + 1, "stream_icon": None, "category_id": str(groups.index(g))} for n, (g, c) in enumerate(LIVE)]}[action]
             return self.reply(json.dumps(out).encode(), "application/json")
+        if u.path == "/directorio.json":
+            def entry(path, name, **m):
+                return {"transportUrl": f"http://10.0.2.2:{PORT}{path}/manifest.json", "transportName": "http",
+                        "manifest": {"id": name, "version": "1.0.0", "name": name, "description": f"{name}: descripción inventada para la prueba.", "types": ["movie", "series"], "resources": ["catalog"], "catalogs": CATALOGS, **m}}
+            out = [entry("/addon", "Addon de prueba"), entry("/caido", "Listas caídas"), entry("/subs", "Subtítulos en español", resources=["subtitles"], catalogs=[]),
+                   entry("/pide", "Pide configurar", catalogs=[], behaviorHints={"configurable": True, "configurationRequired": True})]
+            return self.reply(json.dumps(out).encode(), "application/json")
+        if u.path == "/pide/clave/manifest.json":
+            return self.reply(json.dumps({"id": "pide", "version": "1", "name": "Ya configurada", "types": ["movie"], "resources": ["catalog"], "catalogs": CATALOGS}).encode(), "application/json")
         if u.path == "/kaptain.json":
             return self.reply(json.dumps(collections()).encode(), "application/json")
         if u.path == "/lista.m3u":

@@ -127,7 +127,7 @@ fun SettingsScreen(initial: String?, go: (String) -> Unit, back: () -> Unit, upd
 
 @Composable
 private fun SectionContent(section: Section, go: (String) -> Unit) {
-    if (section == Section.SOURCES) return SourcesList()
+    if (section == Section.SOURCES) return SourcesList(go)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).widthIn(max = 720.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),

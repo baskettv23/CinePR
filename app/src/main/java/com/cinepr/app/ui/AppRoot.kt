@@ -54,7 +54,10 @@ import com.cinepr.app.ui.screens.SagasScreen
 import com.cinepr.app.ui.screens.SearchScreen
 import com.cinepr.app.ui.screens.SendScreen
 import com.cinepr.app.ui.screens.SettingsScreen
+import com.cinepr.app.ui.screens.AddLinkDialog
 import com.cinepr.app.ui.screens.ChannelsScreen
+import com.cinepr.app.ui.screens.DirectoryScreen
+import com.cinepr.app.ui.screens.addonLink
 import com.cinepr.app.ui.screens.CollectionsImportScreen
 import com.cinepr.app.ui.screens.CollectionsScreen
 import com.cinepr.app.ui.screens.FolderScreen
@@ -103,6 +106,7 @@ object Routes {
     const val RECEIVE = "receive"
     const val YEAR = "year"
     const val SPORTS = "sports"
+    const val DIRECTORY = "directory"
     const val COLLECTIONS = "collections"
     const val COLLECTIONS_IMPORT = "collectionsimport"
     fun shelf(i: Int) = "shelf/$i"
@@ -149,11 +153,14 @@ fun AppRoot() {
             nav.navigate(it) { launchSingleTop = true }
         }
     }
+    var newSource by rememberSaveable { mutableStateOf<String?>(null) }
     val link by container.pendingLink.collectAsStateWithLifecycle()
     LaunchedEffect(link) {
         val l = link ?: return@LaunchedEffect
         container.pendingLink.value = null
         if (l.scheme == "cinepr" && l.host == "enviar") go(Routes.send(l))
+        // En el perfil de niños no se añaden fuentes.
+        addonLink(l)?.let { if (container.profiles.current.kids) go(Routes.SOURCES) else newSource = it }
     }
     val back: () -> Unit = { nav.goBack() }
     val update: @Composable () -> Unit = {
@@ -197,7 +204,7 @@ fun AppRoot() {
             }
             composable(Routes.SEARCH) { SearchScreen(go, back) }
             composable(Routes.LIBRARY) { LibraryScreen(go, back) }
-            composable(Routes.SOURCES) { SourcesScreen(back, update) }
+            composable(Routes.SOURCES) { SourcesScreen(go, back, update) }
             composable(Routes.VAULT) { VaultScreen(go, back) }
             composable(
                 "settings?section={section}",
@@ -212,6 +219,7 @@ fun AppRoot() {
             composable("folder/{s}/{i}", arguments = listOf(navArgument("s") { type = NavType.IntType }, navArgument("i") { type = NavType.IntType })) { e ->
                 FolderScreen(e.arguments?.getInt("s") ?: 0, e.arguments?.getInt("i") ?: 0, go, back)
             }
+            composable(Routes.DIRECTORY) { DirectoryScreen(back) }
             composable(Routes.SPORTS) { SportsScreen(go, back) }
             composable(Routes.SPORTS_LIST) { SportsListScreen(back) }
             composable("channels/{sport}", arguments = listOf(navArgument("sport") { type = NavType.StringType })) { e ->
@@ -242,6 +250,7 @@ fun AppRoot() {
                 )
             }
         }
+        newSource?.let { AddLinkDialog(it) { newSource = null } }
         if (showUpdates) UpdateDialog(updates) { showUpdates = false }
     }
     // El QR se lee con otro equipo, y la búsqueda de fuentes puede tardar: ahí no se tapa nada.
