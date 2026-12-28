@@ -216,7 +216,7 @@ private fun EntryCard(e: DirectoryEntry, added: Boolean, busy: Boolean, error: S
                     when { added -> tr("Añadida", "Added"); busy -> tr("Añadiendo", "Adding"); else -> tr("Añadir", "Add") },
                     icon = if (added || busy) null else Icons.Filled.Add,
                     // No se desactiva: con el mando se perdería la selección justo al pulsarlo.
-                    style = if (added || busy) ButtonStyle.QUIET else ButtonStyle.ACCENT,
+                    style = if (added || busy) ButtonStyle.QUIET else ButtonStyle.MAIN,
                     onClick = { if (!added && !busy) onAdd() },
                 )
             }
