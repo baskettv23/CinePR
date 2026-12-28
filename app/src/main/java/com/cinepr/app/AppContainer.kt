@@ -9,6 +9,7 @@ import com.cinepr.core.Library
 import com.cinepr.core.Network
 import com.cinepr.core.Profile
 import com.cinepr.core.Profiles
+import com.cinepr.app.collections.CollectionsStore
 import com.cinepr.core.SecureFile
 import com.cinepr.core.SecureStore
 import com.cinepr.core.SettingsStore
@@ -75,6 +76,7 @@ class AppContainer(app: Application) {
     fun directTorrents(s: AppSettings): Boolean = debrid.usesOwn(s.preferredDebrid, s.localTorrents)
     val sources = SourceRepository(secure, http)
     val sports = SportsRepository(secure, http, SecureFile(app, "canales"))
+    val collections = CollectionsStore(app, http)
     val scoreboard = Scoreboard(http, BuildConfig.SPORTS_URL)
     val subtitles = SubtitleRepository(http, sources, app.cacheDir)
     val profiles = Profiles.get(app)

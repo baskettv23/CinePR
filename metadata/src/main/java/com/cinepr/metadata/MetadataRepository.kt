@@ -227,6 +227,32 @@ class MetadataRepository(
         Saga(SagaNames.clean(c.name), c.overview, c.posterPath, c.backdropPath ?: movies.firstNotNullOfOrNull { it.title.backdrop }, movies)
     }
 
+    /** Una lista de una colección importada. */
+    suspend fun shelf(s: ShelfSource, page: Int): Outcome<TitlePage> = tmdbCall {
+        val today = LocalDateText.today()
+        fun whole(items: List<TmdbItem>) = TitlePage(items.map { it.toTitle(s.type) }, 1, false)
+        when (s.kind) {
+            ShelfKind.DISCOVER -> tmdb.discover(s.type.tmdbPath, ShelfReader.query(s, page, today)).toPage(s.type)
+            ShelfKind.COLLECTION -> TitlePage(arrange(tmdb.collection(s.id).parts).map { it.title }, 1, false)
+            ShelfKind.LIST -> tmdb.list(s.id, page).let { l ->
+                TitlePage(
+                    l.items.filter { it.id != 0 && it.mediaType != "person" }.map { it.toTitle(if (it.mediaType == "tv") MediaType.TV else if (it.mediaType == "movie") MediaType.MOVIE else s.type) },
+                    page, page < l.totalPages,
+                )
+            }
+            ShelfKind.PERSON -> {
+                val cast = tmdb.person(s.id).credits?.cast.orEmpty()
+                whole(ShelfReader.arrange(cast.filter { it.mediaType == s.type.tmdbPath && it.genreIds.none { g -> g == TALK_SHOW || g == NEWS } }, s.sort, today))
+            }
+            ShelfKind.DIRECTOR -> {
+                val id = s.id.takeIf { it != 0 } ?: tmdb.searchPerson(s.name).results.firstOrNull()?.id
+                    ?: throw UserFacingException(tr("TMDb no conoce a ${s.name}", "TMDb doesn't know ${s.name}"))
+                val crew = tmdb.person(id).credits?.crew.orEmpty()
+                whole(ShelfReader.arrange(crew.filter { it.job == "Director" && it.mediaType == s.type.tmdbPath }, s.sort, today))
+            }
+        }
+    }
+
     suspend fun searchSagas(text: String): Outcome<List<SagaHit>> = tmdbCall {
         tmdb.searchCollection(text.trim()).results.filter { it.id != 0 }.distinctBy { it.id }.map { SagaHit(it.id, SagaNames.clean(it.name), it.posterPath) }
     }

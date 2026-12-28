@@ -32,6 +32,7 @@ fun AppContainer.exportData() = TransferData(
     keys = KEYS.mapNotNull { k -> secure.get(k)?.let { k to it } }.toMap(),
     sources = sources.export(),
     library = library.data.value,
+    collections = collections.raw(),
 )
 
 /** Suma lo recibido a lo que ya hubiera; no borra nada. */
@@ -39,6 +40,7 @@ fun AppContainer.importData(d: TransferData) {
     d.keys.filterKeys { it in KEYS }.forEach { (k, v) -> secure.put(k, v) }
     if (d.sources.isNotBlank()) sources.merge(d.sources)
     library.merge(d.library)
+    if (d.collections.isNotBlank()) scope.launch { collections.import(d.collections) }
     if (SecureStore.Keys.SPORTS_LIST in d.keys) scope.launch { sports.imported() }
     reloadMetadata()
 }
@@ -127,7 +129,7 @@ class TransferServer(private val scope: CoroutineScope, private val onData: (Tra
     }
 
     private companion object {
-        const val MAX_BYTES = 6 * 1024 * 1024
+        const val MAX_BYTES = 24 * 1024 * 1024
 
         fun localAddress(): String? = runCatching {
             NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }

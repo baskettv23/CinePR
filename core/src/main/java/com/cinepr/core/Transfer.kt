@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Lo que viaja de un equipo a otro: claves, fuentes y la lista del perfil en uso. */
 @Serializable
-data class TransferData(val keys: Map<String, String> = emptyMap(), val sources: String = "", val library: LibraryData = LibraryData())
+data class TransferData(val keys: Map<String, String> = emptyMap(), val sources: String = "", val library: LibraryData = LibraryData(), val collections: String = "")
 
 /**
  * Cifrado AES-GCM con una clave de un solo uso que solo está en el código QR. Así los tokens no

@@ -55,6 +55,10 @@ import com.cinepr.app.ui.screens.SearchScreen
 import com.cinepr.app.ui.screens.SendScreen
 import com.cinepr.app.ui.screens.SettingsScreen
 import com.cinepr.app.ui.screens.ChannelsScreen
+import com.cinepr.app.ui.screens.CollectionsImportScreen
+import com.cinepr.app.ui.screens.CollectionsScreen
+import com.cinepr.app.ui.screens.FolderScreen
+import com.cinepr.app.ui.screens.ShelfScreen
 import com.cinepr.app.ui.screens.SportsListScreen
 import com.cinepr.app.ui.screens.SportsScreen
 import com.cinepr.app.playback.ChannelSession
@@ -99,6 +103,10 @@ object Routes {
     const val RECEIVE = "receive"
     const val YEAR = "year"
     const val SPORTS = "sports"
+    const val COLLECTIONS = "collections"
+    const val COLLECTIONS_IMPORT = "collectionsimport"
+    fun shelf(i: Int) = "shelf/$i"
+    fun folder(shelf: Int, i: Int) = "folder/$shelf/$i"
     const val SPORTS_LIST = "sportslist"
     fun channels(sport: Sport?) = "channels/${sport?.name ?: "ALL"}"
     fun send(link: Uri) = "send?h=${link.getQueryParameter("h")}&p=${link.getQueryParameter("p")}&k=${link.getQueryParameter("k")}"
@@ -198,6 +206,12 @@ fun AppRoot() {
             composable("detail/{type}/{id}", arguments = titleArgs) { e -> DetailScreen(e.mediaType(), e.titleId(), go, back) }
             composable(Routes.ROULETTE) { RouletteScreen(go, back) }
             composable(Routes.CALENDAR) { CalendarScreen(go, back) }
+            composable(Routes.COLLECTIONS) { CollectionsScreen(go, back) }
+            composable(Routes.COLLECTIONS_IMPORT) { CollectionsImportScreen(back) }
+            composable("shelf/{i}", arguments = listOf(navArgument("i") { type = NavType.IntType })) { e -> ShelfScreen(e.arguments?.getInt("i") ?: 0, go, back) }
+            composable("folder/{s}/{i}", arguments = listOf(navArgument("s") { type = NavType.IntType }, navArgument("i") { type = NavType.IntType })) { e ->
+                FolderScreen(e.arguments?.getInt("s") ?: 0, e.arguments?.getInt("i") ?: 0, go, back)
+            }
             composable(Routes.SPORTS) { SportsScreen(go, back) }
             composable(Routes.SPORTS_LIST) { SportsListScreen(back) }
             composable("channels/{sport}", arguments = listOf(navArgument("sport") { type = NavType.StringType })) { e ->

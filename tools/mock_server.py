@@ -58,7 +58,9 @@ def tmdb(path, q):
         return {"imdb_id": None}
     if path.startswith("/person/"):
         return {"id": 500, "name": "Actor 0", "biography": "Nacida en Mayagüez, empezó en el teatro.", "profile_path": "/c0.jpg",
-                "combined_credits": {"cast": [item(n, "tv" if n % 3 == 0 else "movie") for n in range(9)]}}
+                "combined_credits": {"crew": [dict(item(n, "movie"), job="Director") for n in range(3, 7)], "cast": [item(n, "tv" if n % 3 == 0 else "movie") for n in range(9)]}}
+    if path == "/search/person":
+        return {"results": [{"id": 500, "name": q["query"][0]}]}
     if path == "/search/collection":
         name = q["query"][0]
         return {"results": [{"id": sum(map(ord, name)) % 9000 + 1, "name": name, "poster_path": f"/p{len(name)}.jpg", "backdrop_path": f"/b{len(name)}.jpg"}]}
@@ -114,6 +116,25 @@ def streams():
     return {"streams": out}
 
 
+def collections():
+    """Colecciones inventadas con la forma de las que exporta Nuvio."""
+    img = f"http://10.0.2.2:{PORT}/img/"
+    def folder(title, sources, shape="LANDSCAPE", cover=True, hide=False):
+        return {"id": title, "title": title, "tileShape": shape, "hideTitle": hide, "coverImageUrl": f"{img}b{len(title)}.jpg" if cover else f"http://10.0.2.2:{PORT}/nada.jpg", "sources": sources, "catalogSources": []}
+    def discover(title, media="MOVIE", **filters):
+        return {"title": title, "sortBy": "popularity.desc", "tmdbId": None, "filters": filters, "provider": "tmdb", "mediaType": media, "tmdbSourceType": "DISCOVER"}
+    def tmdb(title, kind, n, media="MOVIE"):
+        return {"title": title, "sortBy": "original", "tmdbId": n, "filters": {}, "provider": "tmdb", "mediaType": media, "tmdbSourceType": kind}
+    addon = lambda c, t="movie": {"type": t, "genre": "", "addonId": "x", "provider": "addon", "catalogId": c}
+    return [
+        {"id": "1", "title": "Genres", "folders": [folder("Action", [discover("Popular Movies", withGenres="28"), discover("New Series", "TV", withGenres="10759")]), folder("Comedy", [discover("Popular Movies")], cover=False), folder("Sci-Fi", [discover("Popular Movies")], hide=True)]},
+        {"id": "2", "title": "Streaming Services", "folders": [folder("Servicio Uno", [addon("nfx"), addon("nfx", "series")]), folder("Perdido", [addon("mdblist.1")])]},
+        {"id": "3", "title": "Actors", "folders": [folder(f"Actriz {n}", [tmdb("Popular Movies", "PERSON", 500), tmdb("Popular Series", "PERSON", 500, "TV")], "POSTER") for n in range(30)]},
+        {"id": "4", "title": "Legendary Directors", "folders": [folder("Directora Rosa", [addon("mdblist.2")], "POSTER")]},
+        {"id": "5", "title": "Awards", "folders": [folder("Academy Awards", [{"title": "x", "provider": "trakt", "mediaType": "MOVIE", "traktListId": 5}])]},
+    ]
+
+
 def scoreboard(league):
     """Marcadores inventados con la forma de los de ESPN."""
     def event(n, state, detail, home, away, hs, as_, tv, start):
@@ -153,6 +174,8 @@ class Handler(BaseHTTPRequestHandler):
                    "get_live_categories": [{"category_id": str(n), "category_name": g, "parent_id": 0} for n, g in enumerate(groups)],
                    "get_live_streams": [{"num": n, "name": c, "stream_id": n + 1, "stream_icon": None, "category_id": str(groups.index(g))} for n, (g, c) in enumerate(LIVE)]}[action]
             return self.reply(json.dumps(out).encode(), "application/json")
+        if u.path == "/kaptain.json":
+            return self.reply(json.dumps(collections()).encode(), "application/json")
         if u.path == "/lista.m3u":
             # Como las de verdad: miles de películas y series, y los canales por medio.
             out = ["#EXTM3U"]

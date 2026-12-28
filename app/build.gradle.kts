@@ -36,6 +36,7 @@ android {
         buildConfigField("String", "GITHUB_REPO", "\"baskettv23/CinePR\"")
         // Se pueden cambiar con -PtmdbBaseUrl y -PtmdbImageUrl para probar contra un servidor simulado.
         buildConfigField("String", "TORBOX_URL", "\"${findProperty("torboxUrl") ?: "https://api.torbox.app/v1/api/"}\"")
+        buildConfigField("String", "KAPTAIN_URL", "\"${findProperty("kaptainUrl") ?: "https://raw.githubusercontent.com/ImKaptain/nuvio-assets/HEAD/nuvio-share-hub/collections/nuvio_mega_collection.json"}\"")
         buildConfigField("String", "SPORTS_URL", "\"${findProperty("sportsUrl") ?: "https://site.api.espn.com/apis/site/v2/sports/"}\"")
         buildConfigField("String", "TMDB_BASE_URL", "\"${findProperty("tmdbBaseUrl") ?: "https://api.themoviedb.org/3/"}\"")
         buildConfigField("String", "TMDB_IMAGE_URL", "\"${findProperty("tmdbImageUrl") ?: "https://image.tmdb.org/t/p/"}\"")

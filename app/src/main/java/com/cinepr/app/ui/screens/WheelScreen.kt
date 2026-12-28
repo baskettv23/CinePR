@@ -196,6 +196,11 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             },
             shows.getOrNull(1),
         ),
+        Stop(
+            Routes.COLLECTIONS, tr("Colecciones", "Collections"),
+            if (container.collections.saved) tr("Actores, estudios, géneros", "Actors, studios, genres") else tr("Trae las de Kaptain", "Get Kaptain's"),
+            movies.getOrNull(5),
+        ),
         Stop(Routes.SEARCH, tr("Buscar", "Search"), tr("Por título, IMDb o TMDb", "By title, IMDb or TMDb"), movies.getOrNull(1)),
         Stop(
             Routes.LIBRARY, tr("Mi lista", "My list"),

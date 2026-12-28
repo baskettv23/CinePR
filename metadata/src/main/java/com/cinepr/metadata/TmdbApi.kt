@@ -22,6 +22,7 @@ data class TmdbItem(
     @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
     @SerialName("vote_count") val voteCount: Int = 0,
     val character: String? = null,
+    val job: String? = null,
 )
 
 @Serializable
@@ -36,7 +37,13 @@ data class TmdbVideo(
 data class TmdbVideos(val results: List<TmdbVideo> = emptyList())
 
 @Serializable
-data class TmdbPersonCredits(val cast: List<TmdbItem> = emptyList())
+data class TmdbPersonCredits(val cast: List<TmdbItem> = emptyList(), val crew: List<TmdbItem> = emptyList())
+
+@Serializable
+data class TmdbPeople(val results: List<TmdbPerson> = emptyList())
+
+@Serializable
+data class TmdbList(val items: List<TmdbItem> = emptyList(), @SerialName("total_pages") val totalPages: Int = 1)
 
 @Serializable
 data class TmdbPerson(
@@ -214,6 +221,12 @@ interface TmdbApi {
 
     @GET("person/{id}")
     suspend fun person(@Path("id") id: Int, @Query("append_to_response") append: String = "combined_credits"): TmdbPerson
+
+    @GET("search/person")
+    suspend fun searchPerson(@Query("query") query: String): TmdbPeople
+
+    @GET("list/{id}")
+    suspend fun list(@Path("id") id: Int, @Query("page") page: Int): TmdbList
 
     @GET("tv/{id}/season/{season}")
     suspend fun season(@Path("id") id: Int, @Path("season") season: Int): TmdbSeason
