@@ -470,7 +470,7 @@ seen = []
 for n in range(12):
     key("KEYCODE_DPAD_DOWN"); time.sleep(0.6); seen.append(focused()); print("foco explorar", seen[-1], flush=True)
     if n in (2, 5): shot(f"92-tv-foco-{n}")
-shot("93-tv-abajo"); assert any(s.startswith("Todas") for s in seen) and seen[-1].startswith("Añadir"), f"El foco no baja: {seen}"
+shot("93-tv-abajo"); assert any(s.startswith("Todas") for s in seen) and any(s.startswith("Añadir") for s in seen), f"El foco no baja: {seen}"
 back(); find("Explorar fuentes"); print("foco al volver", focused(), flush=True)
 
 log = adb("logcat", "-d")

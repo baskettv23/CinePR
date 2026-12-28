@@ -134,6 +134,7 @@ fun DirectoryScreen(back: () -> Unit) {
     val spanish = remember { tr("es", "en") == "es" }
     val known = remember(spanish, q) { KnownSources.list(spanish).filter(::found) }
     val shown = remember(entries, q, offer) { entries.orEmpty().filter { e -> (offer == null || offer!!.has(e.source)) && found(e) } }
+    val counts = remember(entries) { Offer.entries.associateWith { o -> entries.orEmpty().count { o.has(it.source) } } }
     val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
     @Composable
@@ -166,7 +167,7 @@ fun DirectoryScreen(back: () -> Unit) {
                     )
                     if (entries != null) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { Choice("${tr("Todas", "All")}  ${entries.size}", offer == null) { offer = null } }
-                        items(Offer.entries) { o -> Choice("${o.label}  ${entries.count { o.has(it.source) }}", offer == o) { offer = o } }
+                        items(Offer.entries) { o -> Choice("${o.label}  ${counts[o] ?: 0}", offer == o) { offer = o } }
                     }
                 }
             }
