@@ -188,7 +188,7 @@ key("KEYCODE_DPAD_CENTER"); shot("35-titulo-e2")
 while in_player():
     back()
 adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
-find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
+find("T1 E2"); shot("62-continuar-serie"); key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(2); find("SAGAS"); key("KEYCODE_DPAD_CENTER")
 find("Universo Marvel", 40); find(" películas", 40); time.sleep(3); shot("27-sagas")
 y = str(find("Acción")[1])
 for _ in range(8):
@@ -342,7 +342,7 @@ def escapes(screen):
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("ficha")
 key("KEYCODE_DPAD_UP"); time.sleep(0.8); assert focused().startswith("Volver"); key("KEYCODE_DPAD_CENTER"); find("Doce faros"); assert not any(t == "Guardar" for t, _, _ in nodes()), "La flecha no volvió"; back()
 find("SERIES")
-key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
+key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Universo Marvel", 40); find(" películas", 40); time.sleep(3)
 
 
 def heights():
@@ -360,7 +360,7 @@ shot("46-tv-quieta-despues")
 key("KEYCODE_DPAD_CENTER"); find("en orden"); time.sleep(3); shot("31-tv-saga"); key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN"); escapes("saga"); back(); back(); find("SAGAS")
 key("KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_RIGHT"); time.sleep(1); key("KEYCODE_DPAD_CENTER"); find("Estrenos: películas"); time.sleep(3)
 key("KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_RIGHT"); time.sleep(1); shot("26-tv-listas"); back(); find("LISTAS"); key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT")
-key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2)
+key("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_LEFT"); time.sleep(2)
 import datetime
 if datetime.date.today().month in (12, 1):
     find("TU 20"); key("KEYCODE_DPAD_CENTER"); time.sleep(4); shot("75-ano-portada")
