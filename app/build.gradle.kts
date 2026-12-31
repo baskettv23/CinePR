@@ -38,6 +38,7 @@ android {
         buildConfigField("String", "TORBOX_URL", "\"${findProperty("torboxUrl") ?: "https://api.torbox.app/v1/api/"}\"")
         buildConfigField("String", "KAPTAIN_URL", "\"${findProperty("kaptainUrl") ?: "https://raw.githubusercontent.com/ImKaptain/nuvio-assets/HEAD/nuvio-share-hub/collections/nuvio_mega_collection.json"}\"")
         buildConfigField("String", "DIRECTORY_URL", "\"${findProperty("directoryUrl") ?: "https://stremio-addons.net/api/addon_catalog/all/stremio-addons.net.json https://api.strem.io/addonscollection.json"}\"")
+        buildConfigField("String", "CINEMA_URL", "\"${findProperty("cinemaUrl") ?: "https://home.caribbeancinemas.com/barceloneta/"}\"")
         buildConfigField("String", "SPORTS_URL", "\"${findProperty("sportsUrl") ?: "https://site.api.espn.com/apis/site/v2/sports/"}\"")
         buildConfigField("String", "TMDB_BASE_URL", "\"${findProperty("tmdbBaseUrl") ?: "https://api.themoviedb.org/3/"}\"")
         buildConfigField("String", "TMDB_IMAGE_URL", "\"${findProperty("tmdbImageUrl") ?: "https://image.tmdb.org/t/p/"}\"")

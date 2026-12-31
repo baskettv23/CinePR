@@ -54,7 +54,7 @@ class CalendarViewModel(container: AppContainer) : ViewModel() {
     }
 }
 
-private fun dayName(date: String): String = when (date) {
+internal fun dayName(date: String): String = when (date) {
     Releases.day(0) -> tr("Hoy", "Today")
     Releases.day(1) -> tr("Mañana", "Tomorrow")
     Releases.day(-1) -> tr("Ayer", "Yesterday")

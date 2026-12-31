@@ -267,6 +267,10 @@ class MetadataRepository(
     private suspend fun movieByName(spec: String): TmdbItem? =
         tmdb.searchMovie(spec.substringBefore('|'), spec.substringAfter('|')).results.firstOrNull()
 
+    /** El título de TMDb de una película anunciada por un cine; null si no se está seguro de cuál es. */
+    suspend fun match(film: CinemaFilm): Title? =
+        tmdbCall { CinemaReader.pick(tmdb.searchMovie(film.name, null).results, film)?.toTitle(MediaType.MOVIE) }.getOrNull()
+
     suspend fun season(id: Int, season: Int): Outcome<List<TmdbEpisode>> = tmdbCall { tmdb.season(id, season).episodes }
 
     /** Puntuaciones de OMDb. Devuelve null sin clave: es información adicional, no debe bloquear la ficha. */

@@ -151,6 +151,7 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
     val vm: WheelViewModel = viewModel { WheelViewModel(container) }
     val art by vm.art.collectAsStateWithLifecycle()
     val library by container.library.data.collectAsStateWithLifecycle()
+    val cinema by container.cinema.state.collectAsStateWithLifecycle()
     val channels by container.sports.state.collectAsStateWithLifecycle()
     val sources by container.sources.sources.collectAsStateWithLifecycle()
 
@@ -185,6 +186,11 @@ fun WheelScreen(go: (String) -> Unit, onUpdate: () -> Unit) {
             Routes.SPORTS, tr("Deportes", "Sports"),
             if (channels.configured) tr("Marcadores y tus canales", "Scores and your channels") else tr("Marcadores en vivo", "Live scores"),
             "android.resource://${BuildConfig.APPLICATION_ID}/${if (wide) R.drawable.deportes_wide else R.drawable.deportes_tall}",
+        ),
+        Stop(
+            Routes.CINEMA, tr("Cartelera", "Theater"),
+            cinema.data.soon.size.let { if (it == 0) "Caribbean Cinemas Barceloneta" else tr("Barceloneta: $it por venir", "Barceloneta: $it coming soon") },
+            "android.resource://${BuildConfig.APPLICATION_ID}/${if (wide) R.drawable.cartelera_wide else R.drawable.cartelera_tall}",
         ),
         Stop(Routes.SAGAS, "Sagas", tr("Completas y en orden", "Complete and in order"), movies.getOrNull(2)),
         Stop(Routes.ROULETTE, tr("¿Qué veo?", "Surprise me"), tr("Gira y elige por ti", "Spin and let it choose"), movies.getOrNull(5)),

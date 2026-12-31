@@ -59,6 +59,7 @@ import com.cinepr.app.ui.screens.ChannelsScreen
 import com.cinepr.app.ui.screens.DirectoryScreen
 import com.cinepr.app.ui.screens.addonLink
 import com.cinepr.app.ui.screens.CollectionsImportScreen
+import com.cinepr.app.ui.screens.CinemaScreen
 import com.cinepr.app.ui.screens.CollectionsScreen
 import com.cinepr.app.ui.screens.FolderScreen
 import com.cinepr.app.ui.screens.ShelfScreen
@@ -106,6 +107,7 @@ object Routes {
     const val RECEIVE = "receive"
     const val YEAR = "year"
     const val SPORTS = "sports"
+    const val CINEMA = "cinema"
     const val DIRECTORY = "directory"
     const val COLLECTIONS = "collections"
     const val COLLECTIONS_IMPORT = "collectionsimport"
@@ -220,6 +222,7 @@ fun AppRoot() {
                 FolderScreen(e.arguments?.getInt("s") ?: 0, e.arguments?.getInt("i") ?: 0, go, back)
             }
             composable(Routes.DIRECTORY) { DirectoryScreen(back) }
+            composable(Routes.CINEMA) { CinemaScreen(go, back) }
             composable(Routes.SPORTS) { SportsScreen(go, back) }
             composable(Routes.SPORTS_LIST) { SportsListScreen(back) }
             composable("channels/{sport}", arguments = listOf(navArgument("sport") { type = NavType.StringType })) { e ->

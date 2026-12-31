@@ -472,6 +472,33 @@ for n in range(12):
     if n in (2, 5): shot(f"92-tv-foco-{n}")
 shot("93-tv-abajo"); assert any(s.startswith("Todas") for s in seen) and any(s.startswith("Añadir") for s in seen), f"El foco no baja: {seen}"
 back(); find("Explorar fuentes"); print("foco al volver", focused(), flush=True)
+back()
+adb("shell", "wm", "size", "reset"); adb("shell", "wm", "density", "reset"); time.sleep(2)
+
+# Cartelera del cine.
+def open_cinema():
+    adb("shell", "am", "force-stop", PKG); adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity"); time.sleep(16); find("PELÍCULAS", 40); time.sleep(2)
+    for _ in range(16):
+        if any(t == "CARTELERA" and abs(c[0] - WIDE // 2) < 260 for t, c, _ in nodes()): break
+        key("KEYCODE_DPAD_RIGHT"); time.sleep(1)
+    time.sleep(2); shot(f"70-cartelera-rueda-{WIDE}"); key("KEYCODE_DPAD_CENTER"); find("Próximamente"); time.sleep(5)
+
+
+WIDE = 1080
+open_cinema(); shot("71-proximas"); names = [t for t, _, _ in nodes() if t]; print("cine", names, flush=True)
+assert "La esquina 'tá en vela" in names and "Entre estrellas" in names and "Robots de playa & sol" not in names and "Mañana" in names, names
+tap("La esquina"); find("Actriz de prueba"); shot("72-ficha-del-cine"); tap("Cerrar")
+tap("Entre estrellas"); find("Volver"); time.sleep(4); shot("73-ficha-tmdb"); back(); find("Próximamente")
+tap("Tandas"); find("3:00 PM"); shot("74-tandas"); names = [t for t, _, _ in nodes() if t]; assert "Robots de playa & sol" in names, names
+back()
+
+adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); WIDE = 1920
+open_cinema(); shot("75-tv-proximas"); seen = []
+for n in range(6):
+    key("KEYCODE_DPAD_DOWN"); time.sleep(0.6); seen.append(focused())
+print("foco cine", seen, flush=True); shot("76-tv-foco"); assert len(set(seen)) > 2, seen
+for _ in range(8): key("KEYCODE_DPAD_UP")
+back()
 
 log = adb("logcat", "-d")
 open(f"{OUT}/logcat.txt", "w").write(log[-400000:])

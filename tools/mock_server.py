@@ -27,7 +27,32 @@ def item(i, kind):
     return d
 
 
+# Páginas de un cine con la misma forma que las de verdad: slug, nombre, género, días hasta el estreno y si TMDb la tiene.
+CINE = [("la-marea-alta", "La marea alta", "Drama", -9, True), ("robots-de-playa", "Robots de playa &amp; sol", "Animation", -2, False),
+        ("entre-estrellas", "Entre estrellas", "Science Fiction", 1, True), ("la-esquina", "La esquina &#39;tá en vela", "Comedy", 6, False),
+        ("el-faro-2", "El faro 2", "Horror", 6, True), ("sin-fecha", "Sin fecha todavía", "", None, False)]
+
+
+def day(n, f="%Y-%m-%d"):
+    return time.strftime(f, time.gmtime(time.time() + 86400 * n))
+
+
+def cinema(path):
+    base = f"http://10.0.2.2:{PORT}/cine/"
+    if path == "showtimes/":
+        rows = "".join(f"<h5>{n}</h5><ul>" + "".join(f'<li><a href="{base}checkout/showing/{s}/{k}/">{h}</a></li>' for k, h in enumerate(["3:00 pm", "5:25 pm", "7:40 pm", "8:50 pm"], 1)) + "</ul>" for s, n, *_ in CINE[:2])
+        soon = " - ".join(f'<a href="{base}movie/{s}/">{n}</a>' for s, n, *_ in CINE[1:])
+        return f"<h1>Showtimes</h1><h2>Showtimes</h2><h3>Prueba</h3><h4>{day(1, '%A, %B %-d, %Y')}</h4>{rows}<h2>COMING SOON</h2><p>COMING SOON\n{soon}</p><h2>Footer</h2>"
+    s, n, g, d, _ = next(c for c in CINE if f"/{c[0]}/" in path)
+    date = "" if d is None else f'<span itemprop="dateCreated">{day(d)}</span>'
+    return f'<h1 itemprop="name">{n}</h1><span itemprop="description">Una noche, un pueblo y un secreto que nadie quiere contar.</span><span itemprop="genre">{g}</span><span itemprop="duration">PT1H46M</span><span itemprop="contentRating">PG-13</span>{date}<div itemprop="actor" itemscope itemtype="x"><span itemprop="name">Actriz de prueba</span></div><a itemprop="image" href="http://10.0.2.2:{PORT}/img/w342/p{s}.jpg?fit=crop&w=1000">x</a>'
+
+
 def tmdb(path, q):
+    if path == "/search/movie":
+        for k, c in enumerate(CINE):
+            if c[4] and c[1] == q["query"][0]:
+                return {"results": [dict(item(3, "movie"), original_title=c[1], release_date="1999-01-01"), dict(item(k + 8, "movie"), title=c[1], release_date=day(c[3]))]}
     if m := re.fullmatch(r"/tv/(\d+)/season/(\d+)", path):
         return {"episodes": [{"episode_number": n, "name": f"Capítulo {n}", "still_path": f"/s{n}.jpg", "air_date": f"2024-02-{n:02}", "runtime": 48} for n in range(1, 9)]}
     if m := re.fullmatch(r"/(movie|tv)/(\d+)", path):
@@ -164,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path.startswith("/3/"):
             return self.reply(json.dumps(tmdb(u.path[2:], parse_qs(u.query))).encode(), "application/json")
+        if u.path.startswith("/cine/"):
+            return self.reply(cinema(u.path[6:]).encode(), "text/html; charset=utf-8")
         if u.path.startswith("/sports/"):
             return self.reply(json.dumps(scoreboard(u.path.split("/")[-2])).encode(), "application/json")
         if u.path == "/player_api.php":

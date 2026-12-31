@@ -11,6 +11,7 @@ import retrofit2.http.QueryMap
 data class TmdbItem(
     val id: Int = 0,
     val title: String? = null,
+    @SerialName("original_title") val originalTitle: String? = null,
     val name: String? = null,
     @SerialName("poster_path") val posterPath: String? = null,
     @SerialName("backdrop_path") val backdropPath: String? = null,
@@ -196,7 +197,7 @@ interface TmdbApi {
     suspend fun collection(@Path("id") id: Int): TmdbCollection
 
     @GET("search/movie")
-    suspend fun searchMovie(@Query("query") query: String, @Query("year") year: String): TmdbPage
+    suspend fun searchMovie(@Query("query") query: String, @Query("year") year: String?): TmdbPage
 
     @GET("find/{id}")
     suspend fun find(@Path("id") imdbId: String, @Query("external_source") source: String = "imdb_id"): TmdbFind

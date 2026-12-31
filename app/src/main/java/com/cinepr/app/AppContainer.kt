@@ -9,6 +9,7 @@ import com.cinepr.core.Library
 import com.cinepr.core.Network
 import com.cinepr.core.Profile
 import com.cinepr.core.Profiles
+import com.cinepr.app.cinema.CinemaStore
 import com.cinepr.app.collections.CollectionsStore
 import com.cinepr.core.SecureFile
 import com.cinepr.core.SecureStore
@@ -86,6 +87,8 @@ class AppContainer(app: Application) {
     /** Trabajo que debe sobrevivir a una pantalla, como preparar el siguiente episodio. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val updater = Updater(app, http, BuildConfig.GITHUB_REPO, BuildConfig.VERSION_NAME)
+
+    val cinema = CinemaStore(app, http, metadata, BuildConfig.CINEMA_URL, scope)
 
     private val refreshState = MutableStateFlow(0)
 
