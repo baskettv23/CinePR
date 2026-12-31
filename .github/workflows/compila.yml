@@ -1,0 +1,17 @@
+name: Compila
+on:
+  push:
+    branches: [ 'compila' ]
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: curl -sfL -o /tmp/kaptain.json https://raw.githubusercontent.com/ImKaptain/nuvio-assets/HEAD/nuvio-share-hub/collections/nuvio_mega_collection.json && ls -la /tmp/kaptain.json
+      - run: curl -sfL -o /tmp/directorio.json https://api.strem.io/addonscollection.json; ls -la /tmp/directorio.json || true
+      - run: curl -sfL -o /tmp/net.json https://stremio-addons.net/api/addon_catalog/all/stremio-addons.net.json; ls -la /tmp/net.json || true
+      - run: curl -sfL -o /tmp/tandas.html https://home.caribbeancinemas.com/barceloneta/showtimes/; curl -sfL -o /tmp/peli.html https://home.caribbeancinemas.com/barceloneta/movie/the-beekeeper-2/; ls -la /tmp/*.html || true
+      - run: chmod +x gradlew && ./gradlew --info :metadata:testDebugUnitTest :core:testDebugUnitTest :sources:testDebugUnitTest :player:testDebugUnitTest :app:compileDebugKotlin :app:processDebugMainManifest --continue
