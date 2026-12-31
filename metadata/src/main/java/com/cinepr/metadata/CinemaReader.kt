@@ -1,5 +1,6 @@
 package com.cinepr.metadata
 
+import com.cinepr.core.Title
 import kotlinx.serialization.Serializable
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -27,6 +28,19 @@ data class CinemaFilm(
     val slug: String, val name: String, val about: String = "", val genre: String = "", val minutes: Int = 0,
     val rating: String = "", val release: String? = null, val cast: List<String> = emptyList(), val image: String? = null,
 )
+
+/** Ficha del cine y, si TMDb la tiene, su título allí. */
+@Serializable
+data class CinemaEntry(val film: CinemaFilm, val title: Title? = null, val language: String = "", val readAt: Long = 0)
+
+@Serializable
+data class CinemaData(val board: CinemaBoard = CinemaBoard(), val films: Map<String, CinemaEntry> = emptyMap(), val updatedAt: Long = 0) {
+    /** Lo que viene y todavía no tiene tandas, de lo más cercano a lo más lejano. */
+    val soon: List<CinemaSoon> get() {
+        val playing = board.days.flatMap { d -> d.rows.map { it.slug } }.toSet()
+        return board.soon.filter { it.slug !in playing }.sortedBy { films[it.slug]?.film?.release ?: "9999" }
+    }
+}
 
 /** Lee las páginas de Caribbean Cinemas. Traen el contenido en HTML normal, antes de que arranque su propia app. */
 object CinemaReader {

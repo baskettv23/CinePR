@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.cinepr.app.cinema.CinemaEntry
 import com.cinepr.app.ui.ButtonStyle
 import com.cinepr.app.ui.Choice
 import com.cinepr.app.ui.CineButton
@@ -61,6 +60,7 @@ import com.cinepr.app.ui.poster
 import com.cinepr.core.MediaType
 import com.cinepr.core.Title
 import com.cinepr.core.tr
+import com.cinepr.metadata.CinemaEntry
 import com.cinepr.metadata.CinemaFilm
 import com.cinepr.metadata.CinemaRow
 

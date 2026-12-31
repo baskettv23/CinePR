@@ -4,15 +4,14 @@ import android.content.Context
 import com.cinepr.core.Lang
 import com.cinepr.core.Network
 import com.cinepr.core.Outcome
-import com.cinepr.core.Title
 import com.cinepr.core.UserFacingException
 import com.cinepr.core.getOrNull
 import com.cinepr.core.outcome
 import com.cinepr.core.tr
-import com.cinepr.metadata.CinemaBoard
+import com.cinepr.metadata.CinemaData
+import com.cinepr.metadata.CinemaEntry
 import com.cinepr.metadata.CinemaFilm
 import com.cinepr.metadata.CinemaReader
-import com.cinepr.metadata.CinemaSoon
 import com.cinepr.metadata.MetadataRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,22 +25,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
 import java.io.File
-
-/** Ficha del cine y, si TMDb la tiene, su título allí. */
-@Serializable
-data class CinemaEntry(val film: CinemaFilm, val title: Title? = null, val language: String = "", val readAt: Long = 0)
-
-@Serializable
-data class CinemaData(val board: CinemaBoard = CinemaBoard(), val films: Map<String, CinemaEntry> = emptyMap(), val updatedAt: Long = 0) {
-    /** Lo que viene y todavía no tiene tandas, de lo más cercano a lo más lejano. */
-    val soon: List<CinemaSoon> get() {
-        val playing = board.days.flatMap { d -> d.rows.map { it.slug } }.toSet()
-        return board.soon.filter { it.slug !in playing }.sortedBy { films[it.slug]?.film?.release ?: "9999" }
-    }
-}
 
 data class CinemaState(val data: CinemaData = CinemaData(), val loading: Boolean = false, val error: String? = null)
 
