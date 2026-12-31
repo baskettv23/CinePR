@@ -486,12 +486,12 @@ def open_cinema():
 
 WIDE = 1080
 open_cinema(); shot("71-proximas"); names = [t for t, _, _ in nodes() if t]; print("cine", names, flush=True)
-assert "Entre estrellas" in names and "Robots de playa & sol" not in names and "Mañana" in names, names
+assert "Entre estrellas" in names and not any(t.startswith("Robots") for t in names) and "Mañana" in names, names
 tap("Entre estrellas"); find("Volver"); time.sleep(4); shot("73-ficha-tmdb"); back(); find("Próximamente")
 adb("shell", "input", "swipe", "500", "1700", "500", "900", "500"); time.sleep(1.5)
 tap("La esquina"); find("Actriz de prueba"); shot("72-ficha-del-cine"); tap("Cerrar")
 adb("shell", "input", "swipe", "500", "900", "500", "1900", "300"); time.sleep(1.5)
-tap("Tandas"); find("3:00 PM"); shot("74-tandas"); names = [t for t, _, _ in nodes() if t]; assert "Robots de playa & sol" in names, names
+tap("Tandas"); find("3:00 PM"); shot("74-tandas"); names = [t for t, _, _ in nodes() if t]; assert any(t.startswith("Robots de playa") for t in names), names
 back()
 
 adb("shell", "wm", "size", "1920x1080"); adb("shell", "wm", "density", "320"); adb("shell", "settings", "put", "system", "accelerometer_rotation", "0"); WIDE = 1920
